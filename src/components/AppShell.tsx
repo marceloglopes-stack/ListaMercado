@@ -21,13 +21,7 @@ const NAV_ITEMS: Array<{
     route: 'lists',
     label: 'Listas',
     icon: 'checklist',
-    activeFor: ['lists', 'new-list'],
-  },
-  {
-    route: 'shopping',
-    label: 'Comprar',
-    icon: 'shopping_cart',
-    activeFor: ['shopping', 'checkout'],
+    activeFor: ['lists', 'new-list', 'shopping', 'checkout'],
   },
   {
     route: 'history',
@@ -49,8 +43,13 @@ const NAV_ITEMS: Array<{
       'new-unit',
       'payments',
       'new-payment',
-      'backup',
     ],
+  },
+  {
+    route: 'backup',
+    label: 'Segurança',
+    icon: 'shield',
+    activeFor: ['backup'],
   },
 ];
 

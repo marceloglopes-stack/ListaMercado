@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
 import { AppShell } from '../components/AppShell';
-import { ConfirmConsistencyModal } from '../components/ConfirmConsistencyModal';
 import { SuccessModal } from '../components/SuccessModal';
 import { useApp } from '../context/AppContext';
 import { FeiraFacilDB } from '../db/sqlite';
@@ -96,30 +95,6 @@ function toggleWithDependencies(
   return Array.from(next);
 }
 
-function toggleClearWithDependencies(
-  current: BackupSectionKey[],
-  key: BackupSectionKey
-): BackupSectionKey[] {
-  const isSelectedForClear = current.includes(key);
-  if (isSelectedForClear) {
-    // Unchecking to KEEP `key`: also keep anything `key` requires so FKs remain intact
-    const next = new Set<BackupSectionKey>(current);
-    next.delete(key);
-    const meta = SECTION_META.find((m) => m.key === key);
-    if (meta?.requires) {
-      for (const dep of meta.requires) {
-        next.delete(dep);
-      }
-    }
-    return Array.from(next);
-  }
-
-  // Checking to CLEAR `key`: also clear anything that depends on `key`
-  const next = new Set<BackupSectionKey>(current);
-  next.add(key);
-  return FeiraFacilDB.resolveClearDependencies(Array.from(next));
-}
-
 export const BackupRestoreScreen: React.FC = () => {
   const {
     categories,
@@ -133,11 +108,9 @@ export const BackupRestoreScreen: React.FC = () => {
     exportBackupSQLite,
     parseBackupFile,
     restoreBackup,
-    clearDatabase,
-    navigate,
   } = useApp();
 
-  const [tab, setTab] = useState<'export' | 'restore' | 'clear'>('export');
+  const [view, setView] = useState<'hub' | 'export' | 'restore'>('hub');
 
   // Export state
   const [exportSections, setExportSections] = useState<BackupSectionKey[]>([
@@ -159,15 +132,6 @@ export const BackupRestoreScreen: React.FC = () => {
   } | null>(null);
   const [restoreSections, setRestoreSections] = useState<BackupSectionKey[]>([]);
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
-  const [clearSections, setClearSections] = useState<BackupSectionKey[]>([
-    'categories',
-    'units',
-    'payments',
-    'products',
-    'lists',
-    'purchases',
-  ]);
-  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Feedback modal
@@ -192,14 +156,9 @@ export const BackupRestoreScreen: React.FC = () => {
     [exportSections]
   );
 
-  const effectiveClearSections = useMemo(
-    () => FeiraFacilDB.resolveClearDependencies(clearSections),
-    [clearSections]
-  );
-
-  const keptSections = useMemo(
-    () => SECTION_META.filter((m) => !effectiveClearSections.includes(m.key)),
-    [effectiveClearSections]
+  const totalRecords = useMemo(
+    () => Object.values(liveCounts).reduce((sum, n) => sum + n, 0),
+    [liveCounts]
   );
 
   const handleExportJSON = () => {
@@ -294,109 +253,71 @@ export const BackupRestoreScreen: React.FC = () => {
     }
   };
 
-  const handleRequestClear = () => {
-    if (effectiveClearSections.length === 0) {
-      setErrorMsg('Marque ao menos um cadastro para limpar ou mantenha todos desmarcados.');
-      return;
-    }
+  const openView = (nextView: 'hub' | 'export' | 'restore') => {
     setErrorMsg(null);
-    setConfirmClearOpen(true);
+    setView(nextView);
   };
 
-  const handleConfirmClear = () => {
-    try {
-      const cleared = clearDatabase(effectiveClearSections);
-      setConfirmClearOpen(false);
-      const clearedLabels = cleared
-        .map((k) => SECTION_META.find((m) => m.key === k)?.label ?? k)
-        .join(', ');
-      const keptText =
-        keptSections.length > 0
-          ? ` Mantidos: ${keptSections.map((m) => m.label).join(', ')}.`
-          : ' Toda a base foi limpa.';
-      setModalTitle('Base de dados limpa');
-      setModalSummary(`Removidos: ${clearedLabels}.${keptText}`);
-      setModalOpen(true);
-    } catch (err) {
-      setConfirmClearOpen(false);
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao limpar base de dados.');
-    }
-  };
+  const securityCards: Array<{
+    view: 'export' | 'restore';
+    title: string;
+    subtitle: string;
+    icon: string;
+    badge?: string;
+  }> = [
+    {
+      view: 'export',
+      title: 'Exportar backup',
+      subtitle: 'Salve listas, produtos, histórico e cadastros em JSON ou SQLite',
+      icon: 'download',
+      badge: `${totalRecords} reg.`,
+    },
+    {
+      view: 'restore',
+      title: 'Restaurar backup',
+      subtitle: 'Importe um arquivo JSON ou SQLite para mesclar ou substituir dados',
+      icon: 'upload_file',
+    },
+  ];
 
   return (
-    <AppShell>
-      {/* Contextual Header */}
-      <header className="sticky top-12 md:top-16 z-20 bg-light-surface/95 backdrop-blur-sm px-page-margin md:px-6 pt-gutter-md md:pt-gutter-xl pb-gutter-md border-b border-light-outline-variant/40 flex flex-col gap-gutter-md">
-        <div className="flex items-center justify-between gap-gutter-md">
+    <AppShell showBottomNav={view === 'hub'}>
+      {/* Header */}
+      <header className="sticky top-12 md:top-16 z-20 bg-light-surface/95 backdrop-blur-sm px-page-margin md:px-6 pt-gutter-md md:pt-gutter-xl pb-gutter-md border-b border-light-outline-variant/40 flex flex-col gap-gutter-xs">
+        {view === 'hub' ? (
+          <>
+            <h1 className="font-headline text-headline-lg text-light-on-surface">
+              Segurança
+            </h1>
+            <p className="font-body text-body-md text-light-on-surface-variant text-balance">
+              Exporte ou restaure cópias de segurança da base SQLite local (
+              <span className="font-mono text-mono-sm">{storageKB} KB</span>)
+            </p>
+          </>
+        ) : (
           <div className="flex items-center gap-gutter-md min-w-0">
             <button
               type="button"
-              onClick={() => navigate('cadastros')}
-              aria-label="Voltar para cadastros"
+              onClick={() => openView('hub')}
+              aria-label="Voltar para segurança"
               className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container transition-colors shrink-0 cursor-pointer"
             >
               <AppIcon name="arrow_back" size={20} />
             </button>
             <div className="min-w-0">
               <h1 className="font-headline text-headline-md text-light-on-surface">
-                Backup e Restauração
+                {view === 'export' ? 'Exportar backup' : 'Restaurar backup'}
               </h1>
               <p className="font-body text-body-md text-light-on-surface-variant">
                 Base SQLite local (<span className="font-mono text-mono-sm">{storageKB} KB</span>)
               </p>
             </div>
           </div>
-        </div>
-
-        {/* Segmented Tabs */}
-        <div className="grid grid-cols-3 gap-gutter-xs p-1 bg-light-surface-container-low rounded-full">
-          <button
-            type="button"
-            onClick={() => {
-              setTab('export');
-              setErrorMsg(null);
-            }}
-            className={`min-h-[40px] rounded-full font-label text-label-md sm:text-label-lg transition-colors cursor-pointer ${
-              tab === 'export'
-                ? 'bg-light-primary text-light-on-primary shadow-sm'
-                : 'text-light-on-surface-variant hover:text-light-on-surface'
-            }`}
-          >
-            Exportar
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('restore');
-              setErrorMsg(null);
-            }}
-            className={`min-h-[40px] rounded-full font-label text-label-md sm:text-label-lg transition-colors cursor-pointer ${
-              tab === 'restore'
-                ? 'bg-light-primary text-light-on-primary shadow-sm'
-                : 'text-light-on-surface-variant hover:text-light-on-surface'
-            }`}
-          >
-            Restaurar
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('clear');
-              setErrorMsg(null);
-            }}
-            className={`min-h-[40px] rounded-full font-label text-label-md sm:text-label-lg transition-colors cursor-pointer ${
-              tab === 'clear'
-                ? 'bg-light-error text-light-on-error shadow-sm'
-                : 'text-light-on-surface-variant hover:text-light-on-surface'
-            }`}
-          >
-            Limpar base
-          </button>
-        </div>
+        )}
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 px-page-margin md:px-6 pt-gutter-xl pb-24 flex flex-col gap-gutter-xl">
+      <main className="flex-1 px-page-margin md:px-6 pt-gutter-xl pb-28 md:pb-12 flex flex-col gap-gutter-xl">
         {errorMsg && (
           <div
             role="alert"
@@ -406,7 +327,40 @@ export const BackupRestoreScreen: React.FC = () => {
           </div>
         )}
 
-        {tab === 'export' ? (
+        {view === 'hub' ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+            {securityCards.map((card) => (
+              <button
+                key={card.view}
+                type="button"
+                onClick={() => openView(card.view)}
+                className="w-full bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change flex items-center justify-between gap-gutter-md text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-gutter-lg min-w-0">
+                  <span className="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+                    <AppIcon name={card.icon} size={24} />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="font-headline text-title-lg text-light-on-surface">
+                      {card.title}
+                    </h2>
+                    <p className="font-body text-body-md text-light-on-surface-variant text-balance">
+                      {card.subtitle}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-gutter-xs shrink-0">
+                  {card.badge && (
+                    <span className="font-mono text-mono-md text-light-primary tabular-nums whitespace-nowrap">
+                      {card.badge}
+                    </span>
+                  )}
+                  <AppIcon name="chevron_right" size={20} className="text-light-on-surface-variant" />
+                </div>
+              </button>
+            ))}
+          </div>
+        ) : view === 'export' ? (
           <>
             <section className="flex flex-col gap-gutter-md">
               <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
@@ -518,7 +472,7 @@ export const BackupRestoreScreen: React.FC = () => {
               </div>
             </section>
           </>
-        ) : tab === 'restore' ? (
+        ) : (
           <>
             {/* File Picker */}
             <section className="bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-md">
@@ -735,160 +689,8 @@ export const BackupRestoreScreen: React.FC = () => {
               </>
             )}
           </>
-        ) : (
-          <>
-            <section className="flex flex-col gap-gutter-md">
-              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                <div>
-                  <h2 className="font-headline text-title-lg text-light-on-surface">
-                    Selecione o que deseja apagar
-                  </h2>
-                  <p className="font-body text-body-md text-light-on-surface-variant">
-                    Desmarque os cadastros que você deseja manter salvos na base local.
-                  </p>
-                </div>
-                <div className="flex items-center gap-gutter-xs">
-                  <button
-                    type="button"
-                    onClick={() => setClearSections(SECTION_META.map((m) => m.key))}
-                    className="px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-error-container/60 text-light-error font-label text-label-md hover:bg-light-error-container transition-colors cursor-pointer"
-                  >
-                    Marcar tudo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setClearSections([])}
-                    className="px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-md hover:bg-light-surface-container transition-colors cursor-pointer"
-                  >
-                    Manter tudo
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-                {SECTION_META.map((meta) => {
-                  const markedToClear = effectiveClearSections.includes(meta.key);
-                  const count = liveCounts[meta.key];
-                  return (
-                    <label
-                      key={meta.key}
-                      className={`rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md cursor-pointer transition-colors ${
-                        markedToClear
-                          ? 'bg-light-surface-container-lowest border-2 border-light-error shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)]'
-                          : 'bg-light-surface-container-lowest border border-light-primary/40 hover:bg-light-surface-container-low'
-                      }`}
-                    >
-                      <div className="flex items-center gap-gutter-md min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={markedToClear}
-                          onChange={() =>
-                            setClearSections((prev) =>
-                              toggleClearWithDependencies(prev, meta.key)
-                            )
-                          }
-                          className="w-5 h-5 accent-light-error rounded cursor-pointer shrink-0"
-                        />
-                        <span
-                          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                            markedToClear
-                              ? 'bg-light-error-container/70 text-light-error'
-                              : 'bg-light-surface-variant text-light-primary'
-                          }`}
-                        >
-                          <AppIcon name={meta.icon} size={20} />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-gutter-xs flex-wrap">
-                            <span className="font-body text-title-md text-light-on-surface truncate">
-                              {meta.label}
-                            </span>
-                            <span
-                              className={`font-label text-label-sm px-2 py-0.5 rounded-full ${
-                                markedToClear
-                                  ? 'bg-light-error-container/70 text-light-error'
-                                  : 'bg-light-surface-variant text-light-primary'
-                              }`}
-                            >
-                              {markedToClear ? 'Será apagado' : 'Será mantido'}
-                            </span>
-                          </div>
-                          <div className="font-body text-body-md text-light-on-surface-variant text-balance">
-                            {meta.description}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`font-mono text-mono-md tabular-nums shrink-0 ${
-                          markedToClear ? 'text-light-error' : 'text-light-primary'
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Clear Action Card */}
-            <section className="bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-gutter-md border border-light-error/20">
-              <div className="min-w-0 flex flex-col gap-1">
-                <h3 className="font-headline text-title-md text-light-on-surface">
-                  Resumo da limpeza
-                </h3>
-                <p className="font-body text-body-md text-light-on-surface-variant">
-                  <span className="tabular-nums font-semibold text-light-error">
-                    {effectiveClearSections.length}
-                  </span>{' '}
-                  {effectiveClearSections.length === 1 ? 'grupo será apagado' : 'grupos serão apagados'}
-                  {' · '}
-                  <span className="tabular-nums font-semibold text-light-primary">
-                    {keptSections.length}
-                  </span>{' '}
-                  {keptSections.length === 1 ? 'será mantido' : 'serão mantidos'}
-                </p>
-                {keptSections.length > 0 && (
-                  <p className="font-body text-body-md text-light-primary">
-                    Mantidos: {keptSections.map((m) => m.label).join(', ')}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={handleRequestClear}
-                disabled={effectiveClearSections.length === 0}
-                className="min-h-[48px] inline-flex items-center justify-center gap-gutter-xs px-gutter-xl py-gutter-sm rounded-full bg-light-error text-light-on-error font-label text-label-lg shadow-sm hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                <AppIcon name="delete" size={18} />
-                <span>Limpar selecionados</span>
-              </button>
-            </section>
-          </>
         )}
       </main>
-
-      <ConfirmConsistencyModal
-        open={confirmClearOpen}
-        title="Limpar dados selecionados?"
-        message={
-          keptSections.length > 0
-            ? `Esta ação apagará permanentemente os grupos listados abaixo. Os cadastros desmarcados (${keptSections
-                .map((m) => m.label)
-                .join(', ')}) serão mantidos.`
-            : 'Esta ação apagará permanentemente todos os dados da base local.'
-        }
-        affectedItems={effectiveClearSections.map((key) => {
-          const meta = SECTION_META.find((m) => m.key === key);
-          return `${meta?.label ?? key} (${liveCounts[key]} ${
-            liveCounts[key] === 1 ? 'registro' : 'registros'
-          })`;
-        })}
-        mode="confirm"
-        confirmLabel="Confirmar limpeza"
-        onConfirm={handleConfirmClear}
-        onCancel={() => setConfirmClearOpen(false)}
-      />
 
       <SuccessModal
         open={modalOpen}

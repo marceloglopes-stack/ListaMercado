@@ -6,8 +6,7 @@ import { useApp } from '../context/AppContext';
 import type { ScreenRoute } from '../types';
 
 export const RegistryHubScreen: React.FC = () => {
-  const { products, categories, units, payments, purchases, lists, storageKB, navigate } =
-    useApp();
+  const { products, categories, units, payments, navigate } = useApp();
 
   const cards: Array<{
     route: ScreenRoute;
@@ -44,15 +43,6 @@ export const RegistryHubScreen: React.FC = () => {
       icon: 'credit_card',
       badge: String(payments.length),
     },
-    {
-      route: 'backup',
-      title: 'Backup e Restauração',
-      subtitle: import.meta.env.DEV
-        ? `Exportar, restaurar, limpar base ou baixar off-line · SQLite (${storageKB} KB)`
-        : `Exportar, restaurar ou limpar a base · SQLite (${storageKB} KB)`,
-      icon: 'backup',
-      badge: `${lists.length + purchases.length + products.length} reg.`,
-    },
   ];
 
   return (
@@ -63,7 +53,7 @@ export const RegistryHubScreen: React.FC = () => {
           Cadastros
         </h1>
         <p className="font-body text-body-md text-light-on-surface-variant text-balance">
-          Organize produtos, categorias, unidades, pagamentos e backups
+          Organize produtos, categorias, unidades e formas de pagamento
         </p>
       </header>
 
@@ -76,9 +66,7 @@ export const RegistryHubScreen: React.FC = () => {
               key={card.route}
               type="button"
               onClick={() => navigate(card.route)}
-              className={`w-full bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change flex items-center justify-between gap-gutter-md text-left cursor-pointer ${
-                card.route === 'backup' ? 'md:col-span-2' : ''
-              }`}
+              className="w-full bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change flex items-center justify-between gap-gutter-md text-left cursor-pointer"
             >
               <div className="flex items-center gap-gutter-lg min-w-0">
                 <span className="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
