@@ -1,0 +1,646 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tela Operacional de Compra — FeiraFácil</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="38264d09437f46fa===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#E06D3B',
+        'success': '#1B5E3A',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#004526',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B5E3A',
+        'light-on-primary-container': '#92D5A8',
+        'light-secondary': '#A23F0F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE8450',
+        'light-on-secondary-container': '#6C2400',
+        'light-tertiary': '#662731',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#823D47',
+        'light-on-tertiary-container': '#FFB2BA',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F5',
+        'light-on-background': '#1B1C1A',
+        'light-surface': '#FAF9F5',
+        'light-surface-dim': '#DBDAD6',
+        'light-surface-bright': '#FAF9F5',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F4F0',
+        'light-surface-container': '#EFEEEA',
+        'light-surface-container-high': '#E9E8E4',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1B1C1A',
+        'light-surface-variant': '#DCE5DB',
+        'light-on-surface-variant': '#404942',
+        'light-outline': '#707971',
+        'light-outline-variant': '#C0C9BF',
+        'light-inverse-surface': '#30312E',
+        'light-inverse-on-surface': '#F2F1ED',
+        'light-inverse-primary': '#92D5A8',
+        'dark-primary': '#92D5A8',
+        'dark-on-primary': '#00391E',
+        'dark-primary-container': '#1B5E3A',
+        'dark-on-primary-container': '#92D5A8',
+        'dark-secondary': '#FFB598',
+        'dark-on-secondary': '#591C00',
+        'dark-secondary-container': '#953604',
+        'dark-on-secondary-container': '#FFBA9F',
+        'dark-tertiary': '#FFB2BA',
+        'dark-on-tertiary': '#571C26',
+        'dark-tertiary-container': '#823D47',
+        'dark-on-tertiary-container': '#FFB2BA',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383937',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1B1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A28',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#404942',
+        'dark-on-surface-variant': '#C0C9BF',
+        'dark-outline': '#8A938A',
+        'dark-outline-variant': '#404942',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#30312E',
+        'dark-inverse-primary': '#296A45',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'gutter-2xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.35px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col relative">
+
+    <!-- Split Sticky Header -->
+    <header class="sticky top-0 z-20 bg-light-surface px-page-margin pt-gutter-xl pb-gutter-md border-b border-light-outline-variant/40">
+      <div class="flex items-center justify-between gap-gutter-sm mb-gutter-md">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Voltar para listas" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change ease-state-change shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+          </button>
+
+          <!-- List Selector Pill -->
+          <button id="list-picker-btn" data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-light-primary text-light-on-primary transition-colors duration-state-change min-w-0">
+            <span id="active-list-name" class="font-label text-label-md truncate" data-design-text-token="label-md">Compra do Mês</span>
+            <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">expand_more</span>
+          </button>
+        </div>
+
+        <!-- Store Badge -->
+        <button id="store-badge-btn" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-variant text-light-on-surface-variant hover:bg-light-surface-container-high transition-colors duration-state-change shrink-0">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">storefront</span>
+          <span id="active-store-name" class="font-label text-label-md" data-design-text-token="label-md">Atacadão</span>
+        </button>
+      </div>
+
+      <!-- Progress & Running Count Strip -->
+      <div class="flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <span id="progress-label" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">4 de 9 itens no carrinho</span>
+          <span id="progress-percent" class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">44%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-light-surface-container-high overflow-hidden">
+          <div id="progress-bar" class="h-full rounded-full bg-light-primary transition-all duration-surface-enter" style="width: 44%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin pt-gutter-xl pb-36 flex flex-col gap-gutter-2xl">
+
+      <!-- Remaining Items (Ungrouped, Remaining-First) -->
+      <section aria-labelledby="remaining-heading" class="flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between">
+          <h2 id="remaining-heading" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+            Faltam pegar (<span id="remaining-count">5</span>)
+          </h2>
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Toque para lançar valor</span>
+        </div>
+
+        <div id="remaining-list" class="grid grid-cols-1 gap-gutter-lg">
+          <!-- Populated by inline script -->
+        </div>
+      </section>
+
+      <!-- Collapsible Purchased Section -->
+      <section aria-labelledby="purchased-heading" class="flex flex-col gap-gutter-lg">
+        <button id="toggle-purchased-btn" type="button" aria-expanded="true" class="flex items-center justify-between w-full py-gutter-xs text-left group">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-[20px] text-light-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">shopping_basket</span>
+            <h2 id="purchased-heading" class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">
+              No carrinho (<span id="purchased-count">4</span>)
+            </h2>
+          </div>
+          <span id="purchased-chevron" class="material-symbols-outlined text-[22px] text-light-on-surface-variant transition-transform duration-state-change" aria-hidden="true">expand_less</span>
+        </button>
+
+        <div id="purchased-list" class="grid grid-cols-1 gap-gutter-md">
+          <!-- Populated by inline script -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom Checkout Bar -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant/40 px-page-margin py-gutter-lg shadow-[0_-6px_24px_-6px_rgba(27,28,26,0.08)]">
+      <div class="flex items-center justify-between gap-gutter-lg">
+        <div class="flex flex-col">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Total no carrinho</span>
+          <span id="cart-total-display" class="font-mono text-mono-lg text-light-primary tabular-nums" data-design-text-token="mono-lg">R$ 134,50</span>
+        </div>
+
+        <button id="finish-purchase-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm bg-light-primary text-light-on-primary px-gutter-2xl py-gutter-md rounded-full shadow-sm hover:bg-light-primary-container active:scale-[0.98] transition-transform duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary shrink-0">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Finalizar compra</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Bottom-Sheet Keypad for Quantity & Price Entry -->
+    <div id="keypad-backdrop" hidden class="fixed inset-0 z-40 bg-light-on-surface/40 flex items-end justify-center">
+      <div role="dialog" aria-modal="true" aria-labelledby="sheet-item-title" class="w-full max-w-[390px] bg-light-surface-container-lowest rounded-t-xl p-gutter-xl shadow-[0_-8px_32px_rgba(27,28,26,0.14)] flex flex-col gap-gutter-lg">
+        <!-- Sheet Header -->
+        <div class="flex items-start justify-between gap-gutter-md">
+          <div>
+            <span id="sheet-item-category" class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Mercearia · pct</span>
+            <h3 id="sheet-item-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Arroz Agulhinha Tipo 1</h3>
+          </div>
+          <button id="close-sheet-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Fechar teclado" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Quantity Stepper & Price Display -->
+        <div class="grid grid-cols-2 gap-gutter-md">
+          <div class="bg-light-surface-container-low rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Quantidade</span>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <button id="qty-minus-btn" type="button" aria-label="Diminuir quantidade" class="w-9 h-9 rounded-full bg-light-surface-container-lowest text-light-on-surface flex items-center justify-center shadow-sm hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+              </button>
+              <span id="sheet-qty-display" class="font-mono text-mono-lg text-light-on-surface tabular-nums" data-design-text-token="mono-lg">1</span>
+              <button id="qty-plus-btn" type="button" aria-label="Aumentar quantidade" class="w-9 h-9 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm hover:bg-light-primary-container">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-light-surface-container-low rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-xs border-2 border-light-primary">
+            <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Valor unitário (R$)</span>
+            <span id="sheet-price-display" class="font-mono text-mono-lg text-light-on-surface tabular-nums text-right" data-design-text-token="mono-lg">0,00</span>
+          </div>
+        </div>
+
+        <!-- Numeric Keypad -->
+        <div class="grid grid-cols-3 gap-gutter-sm">
+          <button type="button" data-key="1" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">1</button>
+          <button type="button" data-key="2" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">2</button>
+          <button type="button" data-key="3" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">3</button>
+          <button type="button" data-key="4" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">4</button>
+          <button type="button" data-key="5" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">5</button>
+          <button type="button" data-key="6" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">6</button>
+          <button type="button" data-key="7" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">7</button>
+          <button type="button" data-key="8" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">8</button>
+          <button type="button" data-key="9" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">9</button>
+          <button type="button" data-key="clear" class="keypad-btn h-12 rounded-md bg-light-surface-container hover:bg-light-surface-container-high font-label text-label-md text-light-on-surface-variant">Limpar</button>
+          <button type="button" data-key="0" class="keypad-btn h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container font-mono text-mono-md text-light-on-surface">0</button>
+          <button type="button" data-key="back" aria-label="Apagar dígito" class="keypad-btn h-12 rounded-md bg-light-surface-container hover:bg-light-surface-container-high text-light-on-surface flex items-center justify-center">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">backspace</span>
+          </button>
+        </div>
+
+        <!-- Confirm CTA -->
+        <button id="confirm-item-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-between gap-gutter-sm bg-light-primary text-light-on-primary px-gutter-2xl py-gutter-lg rounded-full shadow-sm hover:bg-light-primary-container active:scale-[0.98] transition-transform duration-state-change">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Confirmar no carrinho</span>
+          <span id="sheet-subtotal-display" class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">R$ 0,00</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- List Switcher Modal -->
+    <div id="list-modal-backdrop" hidden class="fixed inset-0 z-40 bg-light-on-surface/40 flex items-end justify-center">
+      <div role="dialog" aria-modal="true" aria-labelledby="list-modal-title" class="w-full max-w-[390px] bg-light-surface-container-lowest rounded-t-xl p-gutter-xl shadow-[0_-8px_32px_rgba(27,28,26,0.14)] flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between">
+          <h3 id="list-modal-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Escolher lista</h3>
+          <button id="close-list-modal-btn" type="button" aria-label="Fechar listas" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <div id="list-options-container" class="flex flex-col gap-gutter-md">
+          <!-- Populated by script -->
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const listsData = {
+        mensal: {
+          id: 'mensal',
+          name: 'Compra do Mês',
+          store: 'Atacadão',
+          items: [
+            { id: 1, name: 'Arroz Agulhinha Tipo 1', category: 'Mercearia', unit: 'pct 5 kg', qty: 2, price: 26.90, checked: false },
+            { id: 2, name: 'Feijão Carioca', category: 'Mercearia', unit: 'pct 1 kg', qty: 3, price: 0, checked: false },
+            { id: 3, name: 'Azeite Extra Virgem', category: 'Mercearia', unit: '500 ml', qty: 1, price: 0, checked: false },
+            { id: 4, name: 'Peito de Frango', category: 'Açougue', unit: 'kg', qty: 2, price: 0, checked: false },
+            { id: 5, name: 'Tomate Italiano', category: 'Hortifruti', unit: 'kg', qty: 1.5, price: 0, checked: false },
+            { id: 6, name: 'Leite Integral', category: 'Laticínios', unit: 'cx 1 L', qty: 6, price: 4.89, checked: true },
+            { id: 7, name: 'Café Torrado e Moído', category: 'Mercearia', unit: '500 g', qty: 2, price: 18.90, checked: true },
+            { id: 8, name: 'Detergente Neutro', category: 'Limpeza', unit: 'un', qty: 4, price: 2.65, checked: true },
+            { id: 9, name: 'Banana Prata', category: 'Hortifruti', unit: 'kg', qty: 2, price: 7.90, checked: true }
+          ]
+        },
+        churrasco: {
+          id: 'churrasco',
+          name: 'Churrasco Sábado',
+          store: 'Assaí',
+          items: [
+            { id: 101, name: 'Picanha Bovina', category: 'Açougue', unit: 'kg', qty: 2, price: 69.90, checked: false },
+            { id: 102, name: 'Linguiça Toscana', category: 'Açougue', unit: 'kg', qty: 1.5, price: 0, checked: false },
+            { id: 103, name: 'Carvão Vegetal', category: 'Utilidades', unit: 'pct 5 kg', qty: 1, price: 24.50, checked: true },
+            { id: 104, name: 'Pão de Alho', category: 'Padaria', unit: 'bdj', qty: 2, price: 12.90, checked: true }
+          ]
+        },
+        semana: {
+          id: 'semana',
+          name: 'Feira da Semana',
+          store: 'Sacolão',
+          items: [
+            { id: 201, name: 'Alface Crespa', category: 'Hortifruti', unit: 'un', qty: 2, price: 0, checked: false },
+            { id: 202, name: 'Ovos Brancos', category: 'Hortifruti', unit: 'dz', qty: 1, price: 11.50, checked: true },
+            { id: 203, name: 'Mamão Formosa', category: 'Hortifruti', unit: 'kg', qty: 1.5, price: 6.80, checked: true }
+          ]
+        }
+      };
+
+      let activeListId = 'mensal';
+      let purchasedOpen = true;
+      let editingItemId = null;
+      let editQty = 1;
+      let editCents = 0;
+
+      const remainingListEl = document.getElementById('remaining-list');
+      const purchasedListEl = document.getElementById('purchased-list');
+      const remainingCountEl = document.getElementById('remaining-count');
+      const purchasedCountEl = document.getElementById('purchased-count');
+      const progressLabelEl = document.getElementById('progress-label');
+      const progressPercentEl = document.getElementById('progress-percent');
+      const progressBarEl = document.getElementById('progress-bar');
+      const cartTotalDisplayEl = document.getElementById('cart-total-display');
+      const activeListNameEl = document.getElementById('active-list-name');
+      const activeStoreNameEl = document.getElementById('active-store-name');
+      const purchasedChevronEl = document.getElementById('purchased-chevron');
+      const togglePurchasedBtn = document.getElementById('toggle-purchased-btn');
+
+      const keypadBackdrop = document.getElementById('keypad-backdrop');
+      const sheetItemCategory = document.getElementById('sheet-item-category');
+      const sheetItemTitle = document.getElementById('sheet-item-title');
+      const sheetQtyDisplay = document.getElementById('sheet-qty-display');
+      const sheetPriceDisplay = document.getElementById('sheet-price-display');
+      const sheetSubtotalDisplay = document.getElementById('sheet-subtotal-display');
+
+      const listModalBackdrop = document.getElementById('list-modal-backdrop');
+      const listOptionsContainer = document.getElementById('list-options-container');
+
+      function formatBRL(val) {
+        return 'R$ ' + val.toFixed(2).replace('.', ',');
+      }
+
+      function formatPriceOnly(cents) {
+        return (cents / 100).toFixed(2).replace('.', ',');
+      }
+
+      function formatQty(q) {
+        return String(q).replace('.', ',');
+      }
+
+      function render() {
+        const list = listsData[activeListId];
+        activeListNameEl.textContent = list.name;
+        activeStoreNameEl.textContent = list.store;
+
+        const remaining = list.items.filter(i => !i.checked);
+        const purchased = list.items.filter(i => i.checked);
+        const totalItems = list.items.length;
+        const pct = totalItems > 0 ? Math.round((purchased.length / totalItems) * 100) : 0;
+
+        remainingCountEl.textContent = remaining.length;
+        purchasedCountEl.textContent = purchased.length;
+        progressLabelEl.textContent = `${purchased.length} de ${totalItems} itens no carrinho`;
+        progressPercentEl.textContent = `${pct}%`;
+        progressBarEl.style.width = `${pct}%`;
+
+        const cartTotal = purchased.reduce((acc, item) => acc + item.qty * item.price, 0);
+        cartTotalDisplayEl.textContent = formatBRL(cartTotal);
+
+        remainingListEl.innerHTML = remaining.map(item => {
+          const hasPrice = item.price > 0;
+          const subtotal = item.qty * item.price;
+          return `
+            <article
+              data-component-id="card-interactive-2"
+              data-component-type="card"
+              data-component-variant="interactive"
+              class="bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex items-center justify-between gap-gutter-md"
+            >
+              <div class="flex items-center gap-gutter-md min-w-0 flex-1">
+                <button
+                  type="button"
+                  data-action="toggle"
+                  data-id="${item.id}"
+                  aria-label="Marcar ${item.name} como comprado"
+                  class="w-7 h-7 rounded-full border-2 border-light-outline hover:border-light-primary flex items-center justify-center shrink-0 transition-colors duration-state-change"
+                ></button>
+                <div data-action="edit" data-id="${item.id}" class="min-w-0 flex-1 cursor-pointer">
+                  <h3 class="font-body text-title-md text-light-on-surface" data-design-text-token="title-md">${item.name}</h3>
+                  <p class="font-body text-body-md text-light-on-surface-variant text-balance" data-design-text-token="body-md">${item.category} · ${formatQty(item.qty)} ${item.unit}</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-action="edit"
+                data-id="${item.id}"
+                class="flex flex-col items-end shrink-0 px-gutter-md py-gutter-xs rounded-md ${hasPrice ? 'bg-light-surface-container-low text-light-on-surface' : 'bg-light-secondary-container/20 text-light-secondary'} hover:bg-light-surface-container transition-colors duration-state-change"
+              >
+                <span class="${hasPrice ? 'font-mono text-mono-md text-light-primary tabular-nums' : 'font-label text-label-md text-light-secondary'}" data-design-text-token="${hasPrice ? 'mono-md' : 'label-md'}">
+                  ${hasPrice ? formatBRL(subtotal) : '+ Valor'}
+                </span>
+                ${hasPrice ? `<span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">${formatQty(item.qty)} × ${formatBRL(item.price)}</span>` : ''}
+              </button>
+            </article>
+          `;
+        }).join('');
+
+        purchasedListEl.innerHTML = purchased.map(item => {
+          const subtotal = item.qty * item.price;
+          return `
+            <article
+              class="bg-light-surface-container-low text-light-on-surface rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md"
+            >
+              <div class="flex items-center gap-gutter-md min-w-0 flex-1">
+                <button
+                  type="button"
+                  data-action="toggle"
+                  data-id="${item.id}"
+                  aria-label="Desmarcar ${item.name}"
+                  class="w-7 h-7 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shrink-0"
+                >
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>
+                </button>
+                <div data-action="edit" data-id="${item.id}" class="min-w-0 flex-1 cursor-pointer">
+                  <h3 class="font-body text-title-md text-light-on-surface-variant line-through" data-design-text-token="title-md">${item.name}</h3>
+                  <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">${formatQty(item.qty)} ${item.unit} × ${formatBRL(item.price)}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-action="edit"
+                data-id="${item.id}"
+                class="font-mono text-mono-md text-light-on-surface tabular-nums shrink-0"
+                data-design-text-token="mono-md"
+              >
+                ${formatBRL(subtotal)}
+              </button>
+            </article>
+          `;
+        }).join('');
+
+        purchasedListEl.hidden = !purchasedOpen;
+        purchasedChevronEl.style.transform = purchasedOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+      }
+
+      function openKeypad(itemId) {
+        const list = listsData[activeListId];
+        const item = list.items.find(i => i.id === itemId);
+        if (!item) return;
+
+        editingItemId = itemId;
+        editQty = item.qty;
+        editCents = Math.round(item.price * 100);
+
+        sheetItemCategory.textContent = `${item.category} · ${item.unit}`;
+        sheetItemTitle.textContent = item.name;
+        updateSheetDisplays();
+        keypadBackdrop.hidden = false;
+      }
+
+      function updateSheetDisplays() {
+        sheetQtyDisplay.textContent = formatQty(editQty);
+        sheetPriceDisplay.textContent = formatPriceOnly(editCents);
+        const subtotal = editQty * (editCents / 100);
+        sheetSubtotalDisplay.textContent = formatBRL(subtotal);
+      }
+
+      document.addEventListener('click', (e) => {
+        const actionEl = e.target.closest('[data-action]');
+        if (!actionEl) return;
+        const id = Number(actionEl.dataset.id);
+        const action = actionEl.dataset.action;
+        const list = listsData[activeListId];
+        const item = list.items.find(i => i.id === id);
+        if (!item) return;
+
+        if (action === 'toggle') {
+          item.checked = !item.checked;
+          render();
+        } else if (action === 'edit') {
+          openKeypad(id);
+        }
+      });
+
+      togglePurchasedBtn.addEventListener('click', () => {
+        purchasedOpen = !purchasedOpen;
+        togglePurchasedBtn.setAttribute('aria-expanded', String(purchasedOpen));
+        render();
+      });
+
+      document.getElementById('close-sheet-btn').addEventListener('click', () => {
+        keypadBackdrop.hidden = true;
+      });
+
+      keypadBackdrop.addEventListener('click', (e) => {
+        if (e.target === keypadBackdrop) keypadBackdrop.hidden = true;
+      });
+
+      document.getElementById('qty-minus-btn').addEventListener('click', () => {
+        if (editQty > 1) {
+          editQty = Math.max(0.5, Number((editQty - 1).toFixed(1)));
+          updateSheetDisplays();
+        }
+      });
+
+      document.getElementById('qty-plus-btn').addEventListener('click', () => {
+        editQty = Number((editQty + 1).toFixed(1));
+        updateSheetDisplays();
+      });
+
+      document.querySelectorAll('.keypad-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.key;
+          if (key === 'clear') {
+            editCents = 0;
+          } else if (key === 'back') {
+            editCents = Math.floor(editCents / 10);
+          } else {
+            if (editCents < 100000) {
+              editCents = editCents * 10 + Number(key);
+            }
+          }
+          updateSheetDisplays();
+        });
+      });
+
+      document.getElementById('confirm-item-btn').addEventListener('click', () => {
+        const list = listsData[activeListId];
+        const item = list.items.find(i => i.id === editingItemId);
+        if (item) {
+          item.qty = editQty;
+          item.price = editCents / 100;
+          item.checked = true;
+        }
+        keypadBackdrop.hidden = true;
+        render();
+      });
+
+      document.getElementById('list-picker-btn').addEventListener('click', () => {
+        listOptionsContainer.innerHTML = Object.values(listsData).map(l => {
+          const isCurrent = l.id === activeListId;
+          return `
+            <button
+              type="button"
+              data-pick-list="${l.id}"
+              class="w-full flex items-center justify-between p-gutter-lg rounded-lg ${isCurrent ? 'bg-light-primary text-light-on-primary' : 'bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container'}"
+            >
+              <div class="text-left">
+                <div class="font-headline text-title-md">${l.name}</div>
+                <div class="font-body text-body-md ${isCurrent ? 'text-light-on-primary/80' : 'text-light-on-surface-variant'}">${l.store} · ${l.items.length} itens</div>
+              </div>
+              ${isCurrent ? '<span class="material-symbols-outlined text-[20px]">check_circle</span>' : ''}
+            </button>
+          `;
+        }).join('');
+        listModalBackdrop.hidden = false;
+      });
+
+      listOptionsContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-list]');
+        if (!btn) return;
+        activeListId = btn.dataset.pickList;
+        listModalBackdrop.hidden = true;
+        render();
+      });
+
+      document.getElementById('close-list-modal-btn').addEventListener('click', () => {
+        listModalBackdrop.hidden = true;
+      });
+
+      listModalBackdrop.addEventListener('click', (e) => {
+        if (e.target === listModalBackdrop) listModalBackdrop.hidden = true;
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

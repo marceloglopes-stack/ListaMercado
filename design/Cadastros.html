@@ -1,0 +1,275 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cadastros — FeiraFácil</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="38264d09437f46fa===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#E06D3B',
+        'success': '#1B5E3A',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#004526',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B5E3A',
+        'light-on-primary-container': '#92D5A8',
+        'light-secondary': '#A23F0F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE8450',
+        'light-on-secondary-container': '#6C2400',
+        'light-tertiary': '#662731',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#823D47',
+        'light-on-tertiary-container': '#FFB2BA',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F5',
+        'light-on-background': '#1B1C1A',
+        'light-surface': '#FAF9F5',
+        'light-surface-dim': '#DBDAD6',
+        'light-surface-bright': '#FAF9F5',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F4F0',
+        'light-surface-container': '#EFEEEA',
+        'light-surface-container-high': '#E9E8E4',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1B1C1A',
+        'light-surface-variant': '#DCE5DB',
+        'light-on-surface-variant': '#404942',
+        'light-outline': '#707971',
+        'light-outline-variant': '#C0C9BF',
+        'light-inverse-surface': '#30312E',
+        'light-inverse-on-surface': '#F2F1ED',
+        'light-inverse-primary': '#92D5A8',
+        'dark-primary': '#92D5A8',
+        'dark-on-primary': '#00391E',
+        'dark-primary-container': '#1B5E3A',
+        'dark-on-primary-container': '#92D5A8',
+        'dark-secondary': '#FFB598',
+        'dark-on-secondary': '#591C00',
+        'dark-secondary-container': '#953604',
+        'dark-on-secondary-container': '#FFBA9F',
+        'dark-tertiary': '#FFB2BA',
+        'dark-on-tertiary': '#571C26',
+        'dark-tertiary-container': '#823D47',
+        'dark-on-tertiary-container': '#FFB2BA',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383937',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1B1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A28',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#404942',
+        'dark-on-surface-variant': '#C0C9BF',
+        'dark-outline': '#8A938A',
+        'dark-outline-variant': '#404942',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#30312E',
+        'dark-inverse-primary': '#296A45',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'gutter-2xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.35px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col relative">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-20 bg-light-surface px-page-margin pt-gutter-xl pb-gutter-md border-b border-light-outline-variant/40 flex flex-col gap-gutter-xs">
+      <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Cadastros</h1>
+      <p class="font-body text-body-md text-light-on-surface-variant text-balance" data-design-text-token="body-md">Organize produtos, categorias, unidades e pagamentos</p>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin pt-gutter-xl pb-28 flex flex-col gap-gutter-lg">
+
+      <!-- Produtos -->
+      <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-lg min-w-0">
+          <span class="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">inventory_2</span>
+          </span>
+          <div class="min-w-0">
+            <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Produtos</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant text-balance" data-design-text-token="body-md">Catálogo com categoria e unidade padrão</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">12</span>
+          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </div>
+      </a>
+
+      <!-- Categorias -->
+      <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-lg min-w-0">
+          <span class="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">category</span>
+          </span>
+          <div class="min-w-0">
+            <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Categorias</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant text-balance" data-design-text-token="body-md">Mercearia, Hortifruti, Açougue e mais</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">7</span>
+          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </div>
+      </a>
+
+      <!-- Unidades de Medida -->
+      <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-lg min-w-0">
+          <span class="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">straighten</span>
+          </span>
+          <div class="min-w-0">
+            <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Unidades de medida</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant text-balance" data-design-text-token="body-md">Quilo, unidade, pacote, litro e dúzia</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">8</span>
+          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </div>
+      </a>
+
+      <!-- Formas de Pagamento -->
+      <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-lg min-w-0">
+          <span class="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">credit_card</span>
+          </span>
+          <div class="min-w-0">
+            <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Formas de pagamento</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant text-balance" data-design-text-token="body-md">Cartões, Vale-Alimentação, Pix e dinheiro</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-gutter-xs shrink-0">
+          <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">5</span>
+          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </div>
+      </a>
+
+    </main>
+
+    <!-- Bottom App Navigation (Matching Destination Shell) -->
+    <nav aria-label="Navegação principal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant/40 px-gutter-md py-gutter-sm shadow-[0_-6px_24px_-6px_rgba(27,28,26,0.08)]">
+      <div class="grid grid-cols-4 gap-gutter-xs">
+        <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-lg text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">checklist</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Listas</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-lg text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">shopping_cart</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Comprar</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-lg text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">history</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Histórico</span>
+        </a>
+        <a href="#" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-lg bg-light-surface-variant text-light-primary transition-colors">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">tune</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Cadastros</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+
+</body></html>

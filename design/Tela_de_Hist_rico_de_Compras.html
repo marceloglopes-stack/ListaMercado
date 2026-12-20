@@ -1,0 +1,554 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tela de Histórico de Compras — FeiraFácil</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="38264d09437f46fa===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#E06D3B',
+        'success': '#1B5E3A',
+        'on-success': '#FFFFFF',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'light-primary': '#004526',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1B5E3A',
+        'light-on-primary-container': '#92D5A8',
+        'light-secondary': '#A23F0F',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE8450',
+        'light-on-secondary-container': '#6C2400',
+        'light-tertiary': '#662731',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#823D47',
+        'light-on-tertiary-container': '#FFB2BA',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9F5',
+        'light-on-background': '#1B1C1A',
+        'light-surface': '#FAF9F5',
+        'light-surface-dim': '#DBDAD6',
+        'light-surface-bright': '#FAF9F5',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F4F0',
+        'light-surface-container': '#EFEEEA',
+        'light-surface-container-high': '#E9E8E4',
+        'light-surface-container-highest': '#E3E2DF',
+        'light-on-surface': '#1B1C1A',
+        'light-surface-variant': '#DCE5DB',
+        'light-on-surface-variant': '#404942',
+        'light-outline': '#707971',
+        'light-outline-variant': '#C0C9BF',
+        'light-inverse-surface': '#30312E',
+        'light-inverse-on-surface': '#F2F1ED',
+        'light-inverse-primary': '#92D5A8',
+        'dark-primary': '#92D5A8',
+        'dark-on-primary': '#00391E',
+        'dark-primary-container': '#1B5E3A',
+        'dark-on-primary-container': '#92D5A8',
+        'dark-secondary': '#FFB598',
+        'dark-on-secondary': '#591C00',
+        'dark-secondary-container': '#953604',
+        'dark-on-secondary-container': '#FFBA9F',
+        'dark-tertiary': '#FFB2BA',
+        'dark-on-tertiary': '#571C26',
+        'dark-tertiary-container': '#823D47',
+        'dark-on-tertiary-container': '#FFB2BA',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121412',
+        'dark-on-background': '#E3E2DF',
+        'dark-surface': '#121412',
+        'dark-surface-dim': '#121412',
+        'dark-surface-bright': '#383937',
+        'dark-surface-container-lowest': '#0D0F0D',
+        'dark-surface-container-low': '#1B1C1A',
+        'dark-surface-container': '#1F201E',
+        'dark-surface-container-high': '#292A28',
+        'dark-surface-container-highest': '#343533',
+        'dark-on-surface': '#E3E2DF',
+        'dark-surface-variant': '#404942',
+        'dark-on-surface-variant': '#C0C9BF',
+        'dark-outline': '#8A938A',
+        'dark-outline-variant': '#404942',
+        'dark-inverse-surface': '#E3E2DF',
+        'dark-inverse-on-surface': '#30312E',
+        'dark-inverse-primary': '#296A45',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'gutter-2xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.35px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col relative">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-20 bg-light-surface px-page-margin pt-gutter-xl pb-gutter-md border-b border-light-outline-variant/40 flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-md">
+        <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Histórico</h1>
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-variant text-light-on-surface-variant">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">analytics</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Indicadores</span>
+        </span>
+      </div>
+
+      <!-- Period Filter Chips -->
+      <div class="flex items-center gap-gutter-sm overflow-x-auto">
+        <button type="button" data-period="mes" data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" class="period-chip inline-flex items-center px-gutter-lg py-gutter-sm rounded-full bg-light-primary text-light-on-primary transition-colors duration-state-change shrink-0">
+          <span class="font-label text-label-md" data-design-text-token="label-md">Dezembro</span>
+        </button>
+        <button type="button" data-period="trimestre" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" aria-pressed="false" class="period-chip inline-flex items-center px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container transition-colors duration-state-change shrink-0">
+          <span class="font-label text-label-md" data-design-text-token="label-md">Últimos 3 meses</span>
+        </button>
+        <button type="button" data-period="todas" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" aria-pressed="false" class="period-chip inline-flex items-center px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container transition-colors duration-state-change shrink-0">
+          <span class="font-label text-label-md" data-design-text-token="label-md">Todas</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin pt-gutter-xl pb-28 flex flex-col gap-gutter-2xl">
+
+      <!-- KPI Dashboard Row -->
+      <section aria-label="Resumo financeiro" class="grid grid-cols-2 gap-gutter-md items-stretch">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-lg shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col justify-between gap-gutter-sm">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Total gasto</span>
+          <div id="kpi-total" class="font-mono text-mono-lg text-light-primary tabular-nums" data-design-text-token="mono-lg">R$ 842,34</div>
+          <div class="inline-flex items-center gap-gutter-xs self-start px-gutter-sm py-gutter-xs rounded-full bg-light-surface-variant text-light-on-surface-variant">
+            <span class="material-symbols-outlined text-[14px] text-light-primary" aria-hidden="true">trending_down</span>
+            <span id="kpi-delta" class="font-label text-label-md" data-design-text-token="label-md">-8,4% vs nov</span>
+          </div>
+        </article>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-lg shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col justify-between gap-gutter-sm">
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Ticket médio</span>
+          <div id="kpi-avg" class="font-mono text-mono-lg text-light-on-surface tabular-nums" data-design-text-token="mono-lg">R$ 210,59</div>
+          <span id="kpi-count" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">4 compras</span>
+        </article>
+      </section>
+
+      <!-- Comparison Chart Card -->
+      <section aria-labelledby="chart-heading">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-lg">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div>
+              <h2 id="chart-heading" class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Comparativo</h2>
+              <p id="chart-subtitle" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Evolução mensal de gastos</p>
+            </div>
+
+            <div class="inline-flex items-center bg-light-surface-container-low p-gutter-xs rounded-full">
+              <button type="button" data-chart-mode="mensal" class="chart-mode-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Mês</span>
+              </button>
+              <button type="button" data-chart-mode="mercado" class="chart-mode-btn px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant font-label text-label-md transition-colors duration-state-change">
+                <span data-design-text-token="label-md">Mercado</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Dynamic Comparison Bars -->
+          <div id="comparison-chart-container" class="flex flex-col gap-gutter-md">
+            <!-- Populated by script -->
+          </div>
+        </article>
+      </section>
+
+      <!-- Registered Purchases List -->
+      <section aria-labelledby="history-list-heading" class="flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <h2 id="history-list-heading" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">
+            Compras registradas (<span id="purchases-count">4</span>)
+          </h2>
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Toque para detalhes</span>
+        </div>
+
+        <div id="purchases-list" class="grid grid-cols-1 gap-gutter-md">
+          <!-- Populated by script -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom App Navigation -->
+    <nav aria-label="Navegação principal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 bg-light-surface-container-lowest border-t border-light-outline-variant/40 px-gutter-md py-gutter-sm shadow-[0_-6px_24px_-6px_rgba(27,28,26,0.08)]">
+      <div class="grid grid-cols-4 gap-gutter-xs">
+        <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-lg text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">checklist</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Listas</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-lg text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">shopping_cart</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Comprar</span>
+        </a>
+        <a href="#" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-lg bg-light-surface-variant text-light-primary transition-colors">
+          <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">history</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Histórico</span>
+        </a>
+        <a href="#" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs rounded-lg text-light-on-surface-variant hover:bg-light-surface-container-low transition-colors">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">tune</span>
+          <span class="font-label text-label-md" data-design-text-token="label-md">Cadastros</span>
+        </a>
+      </div>
+    </nav>
+
+    <!-- Purchase Detail Bottom Sheet -->
+    <div id="detail-backdrop" hidden class="fixed inset-0 z-40 bg-light-on-surface/40 flex items-end justify-center">
+      <div role="dialog" aria-modal="true" aria-labelledby="detail-store-title" class="w-full max-w-[390px] bg-light-surface-container-lowest rounded-t-xl p-gutter-xl shadow-[0_-8px_32px_rgba(27,28,26,0.14)] flex flex-col gap-gutter-lg">
+        <div class="flex items-start justify-between gap-gutter-md">
+          <div>
+            <span id="detail-date-payment" class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">16/12/2026 · Cartão de Crédito</span>
+            <h3 id="detail-store-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Atacadão Central</h3>
+          </div>
+          <button id="close-detail-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Fechar detalhes" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div id="detail-items-container" class="flex flex-col gap-gutter-sm border-y border-light-outline-variant/50 py-gutter-md">
+          <!-- Populated by script -->
+        </div>
+
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-lg text-light-on-surface-variant" data-design-text-token="label-lg">Total pago</span>
+          <span id="detail-total" class="font-mono text-mono-lg text-light-primary tabular-nums" data-design-text-token="mono-lg">R$ 93,54</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const purchases = [
+        {
+          id: 1,
+          store: 'Atacadão Central',
+          date: '16/12/2026',
+          period: 'mes',
+          payment: 'Cartão de Crédito',
+          paymentIcon: 'credit_card',
+          total: 93.54,
+          items: [
+            { name: '6× Leite Integral', subtotal: 29.34 },
+            { name: '2× Café Torrado e Moído', subtotal: 37.80 },
+            { name: '4× Detergente Neutro', subtotal: 10.60 },
+            { name: '2 kg Banana Prata', subtotal: 15.80 }
+          ]
+        },
+        {
+          id: 2,
+          store: 'Assaí Atacadista',
+          date: '11/12/2026',
+          period: 'mes',
+          payment: 'Vale-Alimentação',
+          paymentIcon: 'badge',
+          total: 368.40,
+          items: [
+            { name: '2 pct Arroz Tipo 1 (5 kg)', subtotal: 53.80 },
+            { name: '3 pct Feijão Carioca', subtotal: 26.70 },
+            { name: '3 kg Picanha Bovina', subtotal: 209.70 },
+            { name: '2× Azeite Extra Virgem', subtotal: 78.20 }
+          ]
+        },
+        {
+          id: 3,
+          store: 'Sacolão da Vila',
+          date: '06/12/2026',
+          period: 'mes',
+          payment: 'Pix',
+          paymentIcon: 'qr_code_2',
+          total: 64.90,
+          items: [
+            { name: '2× Alface Crespa', subtotal: 9.00 },
+            { name: '2 kg Tomate Italiano', subtotal: 19.80 },
+            { name: '1 dz Ovos Brancos', subtotal: 11.50 },
+            { name: '3 kg Mamão Formosa', subtotal: 24.60 }
+          ]
+        },
+        {
+          id: 4,
+          store: 'Carrefour Bairro',
+          date: '02/12/2026',
+          period: 'mes',
+          payment: 'Cartão de Débito',
+          paymentIcon: 'payments',
+          total: 315.50,
+          items: [
+            { name: '4 kg Peito de Frango', subtotal: 91.60 },
+            { name: '6× Iogurte Natural', subtotal: 23.40 },
+            { name: '2× Sabão Líquido 3 L', subtotal: 79.80 },
+            { name: 'Diversos de padaria', subtotal: 120.70 }
+          ]
+        },
+        {
+          id: 5,
+          store: 'Atacadão Central',
+          date: '18/11/2026',
+          period: 'trimestre',
+          payment: 'Vale-Alimentação',
+          paymentIcon: 'badge',
+          total: 512.80,
+          items: [
+            { name: 'Compra mensal completa (18 itens)', subtotal: 512.80 }
+          ]
+        },
+        {
+          id: 6,
+          store: 'Assaí Atacadista',
+          date: '09/11/2026',
+          period: 'trimestre',
+          payment: 'Cartão de Crédito',
+          paymentIcon: 'credit_card',
+          total: 406.90,
+          items: [
+            { name: 'Reposição quinzenal (12 itens)', subtotal: 406.90 }
+          ]
+        }
+      ];
+
+      const monthlyComparison = [
+        { label: 'Setembro', value: 785.20, highlight: false },
+        { label: 'Outubro', value: 864.10, highlight: false },
+        { label: 'Novembro', value: 919.70, highlight: false },
+        { label: 'Dezembro', value: 842.34, highlight: true }
+      ];
+
+      const storeComparison = [
+        { label: 'Atacadão Central', value: 606.34, highlight: true },
+        { label: 'Assaí Atacadista', value: 775.30, highlight: false },
+        { label: 'Carrefour Bairro', value: 315.50, highlight: false },
+        { label: 'Sacolão da Vila', value: 64.90, highlight: false }
+      ];
+
+      let activePeriod = 'mes';
+      let chartMode = 'mensal';
+
+      const kpiTotalEl = document.getElementById('kpi-total');
+      const kpiDeltaEl = document.getElementById('kpi-delta');
+      const kpiAvgEl = document.getElementById('kpi-avg');
+      const kpiCountEl = document.getElementById('kpi-count');
+      const chartSubtitleEl = document.getElementById('chart-subtitle');
+      const chartContainerEl = document.getElementById('comparison-chart-container');
+      const purchasesCountEl = document.getElementById('purchases-count');
+      const purchasesListEl = document.getElementById('purchases-list');
+
+      const detailBackdrop = document.getElementById('detail-backdrop');
+      const detailDatePayment = document.getElementById('detail-date-payment');
+      const detailStoreTitle = document.getElementById('detail-store-title');
+      const detailItemsContainer = document.getElementById('detail-items-container');
+      const detailTotal = document.getElementById('detail-total');
+
+      function formatBRL(val) {
+        return 'R$ ' + val.toFixed(2).replace('.', ',');
+      }
+
+      function getFilteredPurchases() {
+        if (activePeriod === 'mes') return purchases.filter(p => p.period === 'mes');
+        return purchases;
+      }
+
+      function render() {
+        const filtered = getFilteredPurchases();
+        const total = filtered.reduce((acc, p) => acc + p.total, 0);
+        const avg = filtered.length > 0 ? total / filtered.length : 0;
+
+        kpiTotalEl.textContent = formatBRL(total);
+        kpiAvgEl.textContent = formatBRL(avg);
+        kpiCountEl.textContent = `${filtered.length} compras`;
+        kpiDeltaEl.textContent = activePeriod === 'mes' ? '-8,4% vs nov' : '+3,2% no período';
+        purchasesCountEl.textContent = filtered.length;
+
+        const series = chartMode === 'mensal' ? monthlyComparison : storeComparison;
+        chartSubtitleEl.textContent = chartMode === 'mensal'
+          ? 'Evolução mensal de gastos'
+          : 'Total acumulado por estabelecimento';
+
+        const maxVal = Math.max(...series.map(s => s.value), 1);
+
+        chartContainerEl.innerHTML = series.map(row => {
+          const pct = Math.round((row.value / maxVal) * 100);
+          return `
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <span class="font-body text-body-md ${row.highlight ? 'text-light-primary font-semibold' : 'text-light-on-surface'}" data-design-text-token="body-md">${row.label}</span>
+                <span class="font-mono text-mono-sm ${row.highlight ? 'text-light-primary' : 'text-light-on-surface-variant'} tabular-nums" data-design-text-token="mono-sm">${formatBRL(row.value)}</span>
+              </div>
+              <div class="w-full h-3 rounded-full bg-light-surface-container-low overflow-hidden">
+                <div class="h-full rounded-full ${row.highlight ? 'bg-light-primary' : 'bg-light-primary/40'} transition-all duration-surface-enter" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        purchasesListEl.innerHTML = filtered.map(p => `
+          <div
+            role="button"
+            tabindex="0"
+            data-purchase-id="${p.id}"
+            data-component-id="card-interactive-2"
+            data-component-type="card"
+            data-component-variant="interactive"
+            class="purchase-card bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change cursor-pointer flex items-center justify-between gap-gutter-md"
+          >
+            <div class="flex items-center gap-gutter-md min-w-0 flex-1">
+              <span class="w-10 h-10 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">${p.paymentIcon}</span>
+              </span>
+              <div class="min-w-0">
+                <h3 class="font-body text-title-md text-light-on-surface" data-design-text-token="title-md">${p.store}</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant text-balance" data-design-text-token="body-md">${p.date} · ${p.payment}</p>
+              </div>
+            </div>
+            <div class="flex flex-col items-end shrink-0">
+              <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">${formatBRL(p.total)}</span>
+              <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">${p.items.length} itens</span>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.querySelectorAll('.period-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          activePeriod = chip.dataset.period;
+          document.querySelectorAll('.period-chip').forEach(c => {
+            const active = c === chip;
+            c.setAttribute('aria-pressed', String(active));
+            c.className = active
+              ? 'period-chip inline-flex items-center px-gutter-lg py-gutter-sm rounded-full bg-light-primary text-light-on-primary transition-colors duration-state-change shrink-0'
+              : 'period-chip inline-flex items-center px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container transition-colors duration-state-change shrink-0';
+          });
+          render();
+        });
+      });
+
+      document.querySelectorAll('.chart-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          chartMode = btn.dataset.chartMode;
+          document.querySelectorAll('.chart-mode-btn').forEach(b => {
+            const active = b === btn;
+            b.className = active
+              ? 'chart-mode-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md transition-colors duration-state-change'
+              : 'chart-mode-btn px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant font-label text-label-md transition-colors duration-state-change';
+          });
+          render();
+        });
+      });
+
+      purchasesListEl.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-purchase-id]');
+        if (!card) return;
+        const p = purchases.find(item => item.id === Number(card.dataset.purchaseId));
+        if (!p) return;
+
+        detailDatePayment.textContent = `${p.date} · ${p.payment}`;
+        detailStoreTitle.textContent = p.store;
+        detailTotal.textContent = formatBRL(p.total);
+        detailItemsContainer.innerHTML = p.items.map(i => `
+          <div class="flex items-center justify-between gap-gutter-md">
+            <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">${i.name}</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">${formatBRL(i.subtotal)}</span>
+          </div>
+        `).join('');
+        detailBackdrop.hidden = false;
+      });
+
+      document.getElementById('close-detail-btn').addEventListener('click', () => {
+        detailBackdrop.hidden = true;
+      });
+
+      detailBackdrop.addEventListener('click', (e) => {
+        if (e.target === detailBackdrop) detailBackdrop.hidden = true;
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>

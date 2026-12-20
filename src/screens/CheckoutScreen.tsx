@@ -1,0 +1,326 @@
+import React, { useMemo, useState } from 'react';
+import { AppIcon } from '../components/AppIcon';
+import { AppShell } from '../components/AppShell';
+import { SuccessModal } from '../components/SuccessModal';
+import { useApp } from '../context/AppContext';
+import {
+  formatBRL,
+  formatISOToBR,
+  formatQty,
+  getTodayISO,
+  getYesterdayISO,
+} from '../utils/format';
+
+export const CheckoutScreen: React.FC = () => {
+  const { activeList, payments, registerPurchase, navigate } = useApp();
+
+  const todayISO = getTodayISO();
+  const yesterdayISO = getYesterdayISO();
+
+  const [itemsExpanded, setItemsExpanded] = useState(false);
+  const [dateISO, setDateISO] = useState(todayISO);
+  const [storeName, setStoreName] = useState(activeList?.store || 'Atacadão Central');
+  const [selectedPaymentId, setSelectedPaymentId] = useState<number>(
+    payments[0]?.id ?? 1
+  );
+  const [modalOpen, setModalOpen] = useState(false);
+  const [confirmSummary, setConfirmSummary] = useState('');
+
+  const checkedItems = useMemo(() => {
+    if (!activeList) return [];
+    const checked = activeList.items.filter((i) => i.checked);
+    return checked.length > 0 ? checked : activeList.items;
+  }, [activeList]);
+
+  const cartTotal = useMemo(
+    () => checkedItems.reduce((acc, item) => acc + item.qty * item.price, 0),
+    [checkedItems]
+  );
+
+  const selectedPayment = useMemo(
+    () => payments.find((p) => p.id === selectedPaymentId) ?? payments[0],
+    [payments, selectedPaymentId]
+  );
+
+  const handleRegister = () => {
+    if (!activeList || !selectedPayment) return;
+    const finalStore = storeName.trim() || 'Supermercado';
+    const recordItems = checkedItems.map((item) => ({
+      name:
+        item.unit === 'kg'
+          ? `${formatQty(item.qty)} kg ${item.name}`
+          : `${formatQty(item.qty)}× ${item.name}`,
+      subtotal: Number((item.qty * item.price).toFixed(2)),
+    }));
+
+    registerPurchase({
+      listId: activeList.id,
+      store: finalStore,
+      dateISO,
+      payment: selectedPayment,
+      total: Number(cartTotal.toFixed(2)),
+      items: recordItems,
+    });
+
+    setConfirmSummary(
+      `${finalStore} · ${formatISOToBR(dateISO)} · ${selectedPayment.name} · ${formatBRL(
+        cartTotal
+      )}`
+    );
+    setModalOpen(true);
+  };
+
+  return (
+    <AppShell>
+      {/* Contextual Header */}
+      <header className="sticky top-12 md:top-16 z-20 bg-light-surface/95 backdrop-blur-sm px-page-margin md:px-6 pt-gutter-md md:pt-gutter-xl pb-gutter-md border-b border-light-outline-variant/40">
+        <div className="flex items-center justify-between gap-gutter-md">
+          <div className="flex items-center gap-gutter-md min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate('shopping')}
+              aria-label="Voltar para o carrinho"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change shrink-0 cursor-pointer"
+            >
+              <AppIcon name="arrow_back" size={20} />
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-headline text-headline-md text-light-on-surface">
+                Finalizar compra
+              </h1>
+              <p className="font-body text-body-md text-light-on-surface-variant truncate">
+                {activeList?.name ?? 'Compra avulsa'}
+              </p>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-variant text-light-on-surface-variant shrink-0">
+            <AppIcon name="shopping_basket" size={16} />
+            <span className="font-label text-label-md tabular-nums whitespace-nowrap">
+              {checkedItems.length} {checkedItems.length === 1 ? 'item' : 'itens'}
+            </span>
+          </span>
+        </div>
+      </header>
+
+      {/* Main Form Content */}
+      <main className="flex-1 px-page-margin md:px-6 pt-gutter-xl pb-36 flex flex-col gap-gutter-2xl">
+        {/* Purchase Summary Card */}
+        <section aria-labelledby="summary-heading">
+          <article className="bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-md">
+            <header className="flex items-start justify-between gap-gutter-md">
+              <div>
+                <span
+                  id="summary-heading"
+                  className="font-label text-label-md text-light-on-surface-variant"
+                >
+                  Total apurado no carrinho
+                </span>
+                <div className="font-mono text-mono-lg text-light-primary tabular-nums mt-gutter-xs">
+                  {formatBRL(cartTotal)}
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-expanded={itemsExpanded}
+                onClick={() => setItemsExpanded((prev) => !prev)}
+                className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-[38px] rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change whitespace-nowrap cursor-pointer"
+              >
+                <span className="font-label text-label-md">Ver itens</span>
+                <AppIcon name={itemsExpanded ? 'expand_less' : 'expand_more'} size={16} />
+              </button>
+            </header>
+
+            {itemsExpanded && (
+              <div className="border-t border-light-outline-variant/50 pt-gutter-md flex flex-col gap-gutter-sm">
+                {checkedItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-gutter-md"
+                  >
+                    <span className="font-body text-body-md text-light-on-surface">
+                      {item.unit === 'kg'
+                        ? `${formatQty(item.qty)} kg ${item.name}`
+                        : `${formatQty(item.qty)}× ${item.name}`}
+                    </span>
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+                      {formatBRL(item.qty * item.price)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+        </section>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-2xl">
+          {/* Date Section */}
+          <section aria-labelledby="date-heading" className="flex flex-col gap-gutter-md">
+            <div className="flex items-center justify-between gap-gutter-md">
+              <h2
+                id="date-heading"
+                className="font-headline text-title-lg text-light-on-surface"
+              >
+                Data da compra
+              </h2>
+              <div className="flex items-center gap-gutter-xs">
+                <button
+                  type="button"
+                  onClick={() => setDateISO(todayISO)}
+                  className={`px-gutter-md py-gutter-xs min-h-[34px] rounded-full font-label text-label-md transition-colors duration-state-change cursor-pointer ${
+                    dateISO === todayISO
+                      ? 'bg-light-primary text-light-on-primary'
+                      : 'bg-light-surface-container-low text-light-on-surface border border-light-outline-variant'
+                  }`}
+                >
+                  Hoje
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDateISO(yesterdayISO)}
+                  className={`px-gutter-md py-gutter-xs min-h-[34px] rounded-full font-label text-label-md transition-colors duration-state-change cursor-pointer ${
+                    dateISO === yesterdayISO
+                      ? 'bg-light-primary text-light-on-primary'
+                      : 'bg-light-surface-container-low text-light-on-surface border border-light-outline-variant'
+                  }`}
+                >
+                  Ontem
+                </button>
+              </div>
+            </div>
+
+            <label className="flex flex-col gap-gutter-xs">
+              <div className="relative flex items-center">
+                <AppIcon
+                  name="calendar_today"
+                  size={20}
+                  className="text-light-on-surface-variant absolute left-gutter-lg pointer-events-none"
+                />
+                <input
+                  type="date"
+                  value={dateISO}
+                  onChange={(e) => setDateISO(e.target.value)}
+                  className="w-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant pl-11 pr-gutter-lg py-gutter-md font-mono text-mono-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
+                />
+              </div>
+            </label>
+          </section>
+
+          {/* Store / Establishment Section */}
+          <section aria-labelledby="store-heading" className="flex flex-col gap-gutter-md">
+            <h2
+              id="store-heading"
+              className="font-headline text-title-lg text-light-on-surface"
+            >
+              Estabelecimento
+            </h2>
+
+            <label className="flex flex-col gap-gutter-xs">
+              <div className="relative flex items-center">
+                <AppIcon
+                  name="storefront"
+                  size={20}
+                  className="text-light-on-surface-variant absolute left-gutter-lg pointer-events-none"
+                />
+                <input
+                  type="text"
+                  value={storeName}
+                  onChange={(e) => setStoreName(e.target.value)}
+                  placeholder="Nome do supermercado"
+                  className="w-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant pl-11 pr-gutter-lg py-gutter-md font-body text-body-lg text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
+                />
+              </div>
+            </label>
+          </section>
+        </div>
+
+        {/* Payment Method Section */}
+        <section aria-labelledby="payment-heading" className="flex flex-col gap-gutter-md">
+          <div className="flex items-center justify-between gap-gutter-md">
+            <h2
+              id="payment-heading"
+              className="font-headline text-title-lg text-light-on-surface"
+            >
+              Forma de pagamento
+            </h2>
+            <span className="font-label text-label-md text-light-on-surface-variant">
+              Selecione uma
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            {payments.map((method) => {
+              const active = selectedPayment?.id === method.id;
+              return (
+                <button
+                  key={method.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedPaymentId(method.id)}
+                  className={`w-full bg-light-surface-container-lowest rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md transition-colors duration-state-change text-left cursor-pointer ${
+                    active
+                      ? 'border-2 border-light-primary shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)]'
+                      : 'border border-light-outline-variant hover:bg-light-surface-container-low'
+                  }`}
+                >
+                  <div className="flex items-center gap-gutter-md min-w-0">
+                    <span
+                      className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                        active
+                          ? 'bg-light-primary text-light-on-primary'
+                          : 'bg-light-surface-container text-light-on-surface-variant'
+                      }`}
+                    >
+                      <AppIcon name={method.icon} size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-body text-title-md text-light-on-surface truncate">
+                        {method.name}
+                      </div>
+                      <div className="font-body text-body-md text-light-on-surface-variant truncate">
+                        {method.detail}
+                      </div>
+                    </div>
+                  </div>
+                  <AppIcon
+                    name={active ? 'check_circle' : 'radio_button_unchecked'}
+                    size={22}
+                    filled={active}
+                    className={active ? 'text-light-primary' : 'text-light-outline-variant'}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </main>
+
+      {/* Sticky Bottom Action Bar */}
+      <footer className="fixed bottom-0 left-0 right-0 z-30 bg-light-surface-container-lowest border-t border-light-outline-variant/40 shadow-[0_-6px_24px_-6px_rgba(27,28,26,0.08)]">
+        <div className="max-w-[430px] md:max-w-5xl mx-auto px-page-margin md:px-6 py-gutter-lg flex justify-end">
+          <button
+            type="button"
+            onClick={handleRegister}
+            className="w-full md:w-auto md:min-w-[300px] min-h-[52px] inline-flex items-center justify-center gap-gutter-sm bg-light-primary text-light-on-primary px-gutter-2xl py-gutter-lg rounded-full shadow-sm hover:bg-light-primary-container active:scale-[0.98] transition-all duration-state-change cursor-pointer"
+          >
+            <AppIcon name="check" size={20} />
+            <span className="font-label text-label-lg whitespace-nowrap">
+              Registrar compra · {formatBRL(cartTotal)}
+            </span>
+          </button>
+        </div>
+      </footer>
+
+      <SuccessModal
+        open={modalOpen}
+        title="Compra registrada"
+        summary={confirmSummary}
+        icon="task_alt"
+        onClose={() => {
+          setModalOpen(false);
+          navigate('history');
+        }}
+      />
+    </AppShell>
+  );
+};
