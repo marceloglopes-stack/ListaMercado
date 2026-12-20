@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
 import { AppShell } from '../components/AppShell';
+import { ConfirmConsistencyModal } from '../components/ConfirmConsistencyModal';
 import { SuccessModal } from '../components/SuccessModal';
 import { useApp } from '../context/AppContext';
 import { FeiraFacilDB } from '../db/sqlite';
@@ -95,6 +96,20 @@ function toggleWithDependencies(
   return Array.from(next);
 }
 
+function toggleClearWithDependencies(
+  current: BackupSectionKey[],
+  key: BackupSectionKey
+): BackupSectionKey[] {
+  const isSelected = current.includes(key);
+  if (isSelected) {
+    return current.filter((k) => {
+      if (k === key) return false;
+      return !FeiraFacilDB.resolveClearDependencies([k]).includes(key);
+    });
+  }
+  return FeiraFacilDB.resolveClearDependencies([...current, key]);
+}
+
 export const BackupRestoreScreen: React.FC = () => {
   const {
     categories,
@@ -108,9 +123,10 @@ export const BackupRestoreScreen: React.FC = () => {
     exportBackupSQLite,
     parseBackupFile,
     restoreBackup,
+    clearDatabase,
   } = useApp();
 
-  const [view, setView] = useState<'hub' | 'export' | 'restore'>('hub');
+  const [view, setView] = useState<'hub' | 'export' | 'restore' | 'clear'>('hub');
 
   // Export state
   const [exportSections, setExportSections] = useState<BackupSectionKey[]>([
@@ -134,6 +150,10 @@ export const BackupRestoreScreen: React.FC = () => {
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Clear state
+  const [clearSections, setClearSections] = useState<BackupSectionKey[]>([]);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+
   // Feedback modal
   const [modalOpen, setModalOpen] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
@@ -154,6 +174,19 @@ export const BackupRestoreScreen: React.FC = () => {
   const effectiveExportSections = useMemo(
     () => FeiraFacilDB.resolveExportDependencies(exportSections),
     [exportSections]
+  );
+
+  const effectiveClearSections = useMemo(
+    () => FeiraFacilDB.resolveClearDependencies(clearSections),
+    [clearSections]
+  );
+
+  const keptSections = useMemo(
+    () =>
+      SECTION_META.filter((m) => !effectiveClearSections.includes(m.key)).map(
+        (m) => m.label
+      ),
+    [effectiveClearSections]
   );
 
   const totalRecords = useMemo(
@@ -253,17 +286,43 @@ export const BackupRestoreScreen: React.FC = () => {
     }
   };
 
-  const openView = (nextView: 'hub' | 'export' | 'restore') => {
+  const handleRequestClear = () => {
+    if (clearSections.length === 0) {
+      setErrorMsg('Selecione ao menos um grupo de dados para limpar.');
+      return;
+    }
+    setErrorMsg(null);
+    setConfirmClearOpen(true);
+  };
+
+  const handleConfirmClear = () => {
+    setConfirmClearOpen(false);
+    try {
+      const cleared = clearDatabase(effectiveClearSections);
+      const labels = cleared
+        .map((k) => SECTION_META.find((m) => m.key === k)?.label ?? k)
+        .join(', ');
+      setClearSections([]);
+      setModalTitle('Base de dados limpa');
+      setModalSummary(`Os registros foram removidos para: ${labels}.`);
+      setModalOpen(true);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao limpar base de dados.');
+    }
+  };
+
+  const openView = (nextView: 'hub' | 'export' | 'restore' | 'clear') => {
     setErrorMsg(null);
     setView(nextView);
   };
 
   const securityCards: Array<{
-    view: 'export' | 'restore';
+    view: 'export' | 'restore' | 'clear';
     title: string;
     subtitle: string;
     icon: string;
     badge?: string;
+    destructive?: boolean;
   }> = [
     {
       view: 'export',
@@ -278,7 +337,21 @@ export const BackupRestoreScreen: React.FC = () => {
       subtitle: 'Importe um arquivo JSON ou SQLite para mesclar ou substituir dados',
       icon: 'upload_file',
     },
+    {
+      view: 'clear',
+      title: 'Limpar base',
+      subtitle: 'Apague grupos selecionados ou zere toda a base local',
+      icon: 'delete',
+      destructive: true,
+    },
   ];
+
+  const subViewTitle =
+    view === 'export'
+      ? 'Exportar backup'
+      : view === 'restore'
+        ? 'Restaurar backup'
+        : 'Limpar base';
 
   return (
     <AppShell showBottomNav={view === 'hub'}>
@@ -290,7 +363,7 @@ export const BackupRestoreScreen: React.FC = () => {
               Segurança
             </h1>
             <p className="font-body text-body-md text-light-on-surface-variant text-balance">
-              Exporte ou restaure cópias de segurança da base SQLite local (
+              Exporte, restaure ou limpe dados da base SQLite local (
               <span className="font-mono text-mono-sm">{storageKB} KB</span>)
             </p>
           </>
@@ -306,7 +379,7 @@ export const BackupRestoreScreen: React.FC = () => {
             </button>
             <div className="min-w-0">
               <h1 className="font-headline text-headline-md text-light-on-surface">
-                {view === 'export' ? 'Exportar backup' : 'Restaurar backup'}
+                {subViewTitle}
               </h1>
               <p className="font-body text-body-md text-light-on-surface-variant">
                 Base SQLite local (<span className="font-mono text-mono-sm">{storageKB} KB</span>)
@@ -337,7 +410,13 @@ export const BackupRestoreScreen: React.FC = () => {
                 className="w-full bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change flex items-center justify-between gap-gutter-md text-left cursor-pointer"
               >
                 <div className="flex items-center gap-gutter-lg min-w-0">
-                  <span className="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+                  <span
+                    className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${
+                      card.destructive
+                        ? 'bg-light-error-container text-light-on-error-container'
+                        : 'bg-light-surface-variant text-light-primary'
+                    }`}
+                  >
                     <AppIcon name={card.icon} size={24} />
                   </span>
                   <div className="min-w-0">
@@ -472,7 +551,7 @@ export const BackupRestoreScreen: React.FC = () => {
               </div>
             </section>
           </>
-        ) : (
+        ) : view === 'restore' ? (
           <>
             {/* File Picker */}
             <section className="bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-md">
@@ -689,8 +768,145 @@ export const BackupRestoreScreen: React.FC = () => {
               </>
             )}
           </>
+        ) : (
+          <>
+            <section className="rounded-xl bg-light-error-container/50 border border-light-error/30 p-gutter-lg flex items-start gap-gutter-md">
+              <span className="w-10 h-10 rounded-full bg-light-error-container text-light-on-error-container flex items-center justify-center shrink-0">
+                <AppIcon name="warning" size={20} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-headline text-title-md text-light-on-error-container">
+                  Ação permanente
+                </h2>
+                <p className="font-body text-body-md text-light-on-surface mt-0.5 text-balance">
+                  Os registros selecionados serão removidos definitivamente deste dispositivo. Recomendamos fazer um backup antes de continuar.
+                </p>
+              </div>
+            </section>
+
+            <section className="flex flex-col gap-gutter-md">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div>
+                  <h2 className="font-headline text-title-lg text-light-on-surface">
+                    Selecione os dados para limpar
+                  </h2>
+                  <p className="font-body text-body-md text-light-on-surface-variant">
+                    Para manter a consistência, limpar Categorias ou Unidades também remove Produtos e Listas.
+                  </p>
+                </div>
+                <div className="flex items-center gap-gutter-xs">
+                  <button
+                    type="button"
+                    onClick={() => setClearSections(SECTION_META.map((m) => m.key))}
+                    className="px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-surface-container-low text-light-error font-label text-label-md hover:bg-light-error-container/60 transition-colors cursor-pointer"
+                  >
+                    Selecionar tudo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setClearSections([])}
+                    className="px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-surface-container-low text-light-on-surface-variant font-label text-label-md hover:bg-light-surface-container transition-colors cursor-pointer"
+                  >
+                    Desmarcar
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                {SECTION_META.map((meta) => {
+                  const checked = effectiveClearSections.includes(meta.key);
+                  const count = liveCounts[meta.key];
+                  return (
+                    <label
+                      key={meta.key}
+                      className={`bg-light-surface-container-lowest rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md cursor-pointer transition-colors ${
+                        checked
+                          ? 'border-2 border-light-error shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)]'
+                          : 'border border-light-outline-variant hover:bg-light-surface-container-low'
+                      }`}
+                    >
+                      <div className="flex items-center gap-gutter-md min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setClearSections((prev) =>
+                              toggleClearWithDependencies(prev, meta.key)
+                            )
+                          }
+                          className="w-5 h-5 accent-light-error rounded cursor-pointer shrink-0"
+                        />
+                        <span
+                          className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                            checked
+                              ? 'bg-light-error-container text-light-on-error-container'
+                              : 'bg-light-surface-variant text-light-primary'
+                          }`}
+                        >
+                          <AppIcon name={meta.icon} size={20} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-body text-title-md text-light-on-surface truncate">
+                            {meta.label}
+                          </div>
+                          <div className="font-body text-body-md text-light-on-surface-variant text-balance">
+                            {meta.description}
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        className={`font-mono text-mono-md tabular-nums shrink-0 ${
+                          checked ? 'text-light-error' : 'text-light-primary'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-gutter-md">
+              <div className="min-w-0">
+                <h3 className="font-headline text-title-md text-light-on-surface">
+                  Resumo da limpeza
+                </h3>
+                <p className="font-body text-body-md text-light-on-surface-variant text-balance">
+                  {effectiveClearSections.length === 0
+                    ? 'Nenhum grupo selecionado.'
+                    : keptSections.length === 0
+                      ? 'Todos os grupos serão apagados.'
+                      : `Mantidos: ${keptSections.join(', ')}.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleRequestClear}
+                disabled={effectiveClearSections.length === 0}
+                className="min-h-[48px] inline-flex items-center justify-center gap-gutter-xs px-gutter-xl py-gutter-sm rounded-full bg-light-error text-light-on-error font-label text-label-lg shadow-sm hover:opacity-90 disabled:opacity-40 transition-opacity cursor-pointer whitespace-nowrap"
+              >
+                <AppIcon name="delete" size={18} />
+                <span>Limpar dados selecionados</span>
+              </button>
+            </section>
+          </>
         )}
       </main>
+
+      <ConfirmConsistencyModal
+        open={confirmClearOpen}
+        title="Confirmar limpeza da base"
+        message="Esta ação apagará permanentemente os registros dos grupos abaixo neste dispositivo. Deseja continuar?"
+        mode="confirm"
+        confirmLabel="Confirmar limpeza"
+        affectedItems={effectiveClearSections.map((k) => {
+          const label = SECTION_META.find((m) => m.key === k)?.label ?? k;
+          return `${label} (${liveCounts[k]} reg.)`;
+        })}
+        onConfirm={handleConfirmClear}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
 
       <SuccessModal
         open={modalOpen}
