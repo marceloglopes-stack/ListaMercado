@@ -125,8 +125,13 @@ interface AppContextValue {
   deleteProduct: (id: number) => void;
 
   // Categories
-  addCategory: (params: { name: string; icon: string }) => void;
-  updateCategory: (id: number, params: { name: string; icon: string }) => void;
+  addCategory: (params: { name: string; icon: string; defaultCollapsed?: boolean }) => void;
+  updateCategory: (
+    id: number,
+    params: { name: string; icon: string; defaultCollapsed?: boolean }
+  ) => void;
+  reorderCategories: (orderedIds: number[]) => void;
+  setCategoriesPresentation: (mode: 'expanded' | 'collapsed' | 'first-open') => void;
   checkDeleteCategory: (id: number) => DeleteCheckResult;
   deleteCategory: (id: number, reassignTargetCategoryId?: number) => void;
 
@@ -411,6 +416,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     syncFromDb();
   };
 
+  const reorderCategories: AppContextValue['reorderCategories'] = (orderedIds) => {
+    requireDb().reorderCategories(orderedIds);
+    syncFromDb();
+  };
+
+  const setCategoriesPresentation: AppContextValue['setCategoriesPresentation'] = (mode) => {
+    requireDb().setCategoriesPresentation(mode);
+    syncFromDb();
+  };
+
   const checkDeleteCategory = (id: number): DeleteCheckResult => {
     return requireDb().checkDeleteCategory(id);
   };
@@ -561,6 +576,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteProduct,
         addCategory,
         updateCategory,
+        reorderCategories,
+        setCategoriesPresentation,
         checkDeleteCategory,
         deleteCategory,
         addUnit,

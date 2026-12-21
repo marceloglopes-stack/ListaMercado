@@ -28,7 +28,7 @@ export const ShoppingScreen: React.FC = () => {
     navigate,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'remaining' | 'cart'>('remaining');
+  const [activeTab, setActiveTab] = useState<'remaining' | 'cart' | 'all'>('remaining');
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedKeys, setCollapsedKeys] = useState<Record<string, boolean>>({});
   const [listModalOpen, setListModalOpen] = useState(false);
@@ -61,6 +61,36 @@ export const ShoppingScreen: React.FC = () => {
     }
     return map;
   }, [categories]);
+
+  const categoryOrderMap = useMemo(() => {
+    const map = new Map<string, number>();
+    categories.forEach((cat, idx) => {
+      map.set(cat.name.toLowerCase(), idx);
+    });
+    return map;
+  }, [categories]);
+
+  const categoriesConfigKey = useMemo(
+    () =>
+      categories
+        .map((c) => `${c.id}:${c.defaultCollapsed ? 1 : 0}`)
+        .join('|'),
+    [categories]
+  );
+
+  // Initialize collapsible card state according to category display preferences
+  useEffect(() => {
+    const initial: Record<string, boolean> = {};
+    for (const cat of categories) {
+      if (cat.defaultCollapsed) {
+        initial[`remaining:${cat.name}`] = true;
+        initial[`cart:${cat.name}`] = true;
+        initial[`all:${cat.name}`] = true;
+      }
+    }
+    setCollapsedKeys(initial);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeList?.id, categoriesConfigKey]);
 
   const unitStepByAbbr = useMemo(() => {
     const map = new Map<string, number>();
@@ -120,7 +150,7 @@ export const ShoppingScreen: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [addedFeedback]);
 
-  const switchTab = (tab: 'remaining' | 'cart') => {
+  const switchTab = (tab: 'remaining' | 'cart' | 'all') => {
     setActiveTab(tab);
     if (window.scrollY > 80) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -181,15 +211,37 @@ export const ShoppingScreen: React.FC = () => {
         groups.set(item.category, [item]);
       }
     }
-    return Array.from(groups.entries()).map(([category, groupItemsList]) => ({
-      category,
-      items: groupItemsList,
-      subtotal: groupItemsList.reduce((acc, item) => acc + item.qty * item.price, 0),
-    }));
+    return Array.from(groups.entries())
+      .sort(([catA], [catB]) => {
+        const orderA = categoryOrderMap.get(catA.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+        const orderB = categoryOrderMap.get(catB.toLowerCase()) ?? Number.MAX_SAFE_INTEGER;
+        if (orderA !== orderB) return orderA - orderB;
+        return catA.localeCompare(catB, 'pt-BR');
+      })
+      .map(([category, groupItemsList]) => ({
+        category,
+        items: groupItemsList,
+        subtotal: groupItemsList.reduce((acc, item) => acc + item.qty * item.price, 0),
+      }));
   };
 
-  const remainingGroups = useMemo(() => groupItems(filteredRemaining), [filteredRemaining]);
-  const purchasedGroups = useMemo(() => groupItems(filteredPurchased), [filteredPurchased]);
+  const filteredAll = useMemo(
+    () => [...filteredRemaining, ...filteredPurchased],
+    [filteredRemaining, filteredPurchased]
+  );
+
+  const remainingGroups = useMemo(
+    () => groupItems(filteredRemaining),
+    [filteredRemaining, categoryOrderMap]
+  );
+  const purchasedGroups = useMemo(
+    () => groupItems(filteredPurchased),
+    [filteredPurchased, categoryOrderMap]
+  );
+  const allGroups = useMemo(
+    () => groupItems(filteredAll),
+    [filteredAll, categoryOrderMap]
+  );
 
   const totalItems = activeList?.items.length ?? 0;
   const pct = totalItems > 0 ? Math.round((purchased.length / totalItems) * 100) : 0;
@@ -204,8 +256,14 @@ export const ShoppingScreen: React.FC = () => {
 
   const remainingBadgeCount = isFiltering ? filteredRemaining.length : remaining.length;
   const cartBadgeCount = isFiltering ? filteredPurchased.length : purchased.length;
+  const allBadgeCount = isFiltering ? filteredAll.length : totalItems;
 
-  const activeGroups = activeTab === 'remaining' ? remainingGroups : purchasedGroups;
+  const activeGroups =
+    activeTab === 'remaining'
+      ? remainingGroups
+      : activeTab === 'cart'
+        ? purchasedGroups
+        : allGroups;
 
   const getCollapseKey = (category: string) => `${activeTab}:${category}`;
 
@@ -480,12 +538,17 @@ export const ShoppingScreen: React.FC = () => {
 
   const renderCategoryCard = (
     group: { category: string; items: ShoppingListItem[]; subtotal: number },
-    tab: 'remaining' | 'cart'
+    tab: 'remaining' | 'cart' | 'all'
   ) => {
     const collapsed = isCategoryCollapsed(group.category);
     const panelId = `cat-panel-${tab}-${group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
     const iconName = categoryIconMap.get(group.category.toLowerCase()) ?? 'category';
     const inCartCount = inCartCountByCategory.get(group.category) ?? 0;
+    const pendingInGroup = group.items.filter((i) => !i.checked).length;
+    const checkedInGroup = group.items.length - pendingInGroup;
+    const checkedSubtotalInGroup = group.items
+      .filter((i) => i.checked)
+      .reduce((acc, item) => acc + item.qty * item.price, 0);
 
     return (
       <section
@@ -526,10 +589,18 @@ export const ShoppingScreen: React.FC = () => {
                     {group.items.length} {group.items.length === 1 ? 'pendente' : 'pendentes'}
                     {inCartCount > 0 ? ` · ${inCartCount} no carrinho` : ''}
                   </>
-                ) : (
+                ) : tab === 'cart' ? (
                   <>
                     {group.items.length} {group.items.length === 1 ? 'item' : 'itens'}
                     {group.subtotal > 0 ? ` · ${formatBRL(group.subtotal)}` : ''}
+                  </>
+                ) : (
+                  <>
+                    {pendingInGroup > 0
+                      ? `${pendingInGroup} ${pendingInGroup === 1 ? 'pendente' : 'pendentes'}`
+                      : 'Tudo pego'}
+                    {checkedInGroup > 0 ? ` · ${checkedInGroup} no carrinho` : ''}
+                    {checkedSubtotalInGroup > 0 ? ` · ${formatBRL(checkedSubtotalInGroup)}` : ''}
                   </>
                 )}
               </p>
@@ -551,7 +622,11 @@ export const ShoppingScreen: React.FC = () => {
           <div id={panelId} className="divide-y divide-light-outline-variant/25">
             {tab === 'remaining'
               ? group.items.map((item) => renderRemainingRow(item))
-              : group.items.map((item) => renderCartRow(item))}
+              : tab === 'cart'
+                ? group.items.map((item) => renderCartRow(item))
+                : group.items.map((item) =>
+                    item.checked ? renderCartRow(item) : renderRemainingRow(item)
+                  )}
           </div>
         )}
       </section>
@@ -569,7 +644,7 @@ export const ShoppingScreen: React.FC = () => {
   return (
     <AppShell>
       {/* Compact Sticky Header with Segmented Tabs */}
-      <header className="sticky top-12 md:top-16 z-20 bg-light-surface/95 backdrop-blur-sm px-page-margin md:px-6 pt-gutter-sm md:pt-gutter-lg pb-gutter-sm border-b border-light-outline-variant/40">
+      <header className="sticky top-12 md:top-16 z-20 bg-light-surface/95 backdrop-blur-sm px-page-margin md:px-6 pt-gutter-sm md:pt-gutter-lg pb-gutter-md border-b border-light-outline-variant/40">
         <div className="flex items-center justify-between gap-gutter-sm mb-gutter-sm">
           <div className="flex items-center gap-gutter-xs min-w-0">
             <button
@@ -720,11 +795,11 @@ export const ShoppingScreen: React.FC = () => {
           )}
         </div>
 
-        {/* Primary View Tabs: Faltam pegar vs No carrinho */}
+        {/* Primary View Tabs: Faltam, No carrinho, Todos */}
         <div
           role="tablist"
-          aria-label="Separar itens pendentes e no carrinho"
-          className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-light-surface-container-high"
+          aria-label="Filtrar itens por status"
+          className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-light-surface-container-high"
         >
           <button
             type="button"
@@ -733,22 +808,24 @@ export const ShoppingScreen: React.FC = () => {
             aria-controls="panel-remaining"
             aria-selected={activeTab === 'remaining'}
             onClick={() => switchTab('remaining')}
-            className={`flex items-center justify-center gap-gutter-xs min-h-[40px] px-gutter-sm rounded-lg font-label text-label-md transition-all duration-state-change cursor-pointer ${
+            className={`flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[48px] sm:min-h-[40px] px-1.5 sm:px-2 py-1.5 sm:py-1 rounded-lg font-label text-label-md transition-all duration-state-change cursor-pointer ${
               activeTab === 'remaining'
                 ? 'bg-light-surface-container-lowest text-light-primary shadow-sm'
                 : 'text-light-on-surface-variant hover:text-light-on-surface'
             }`}
           >
-            <AppIcon name="checklist" size={16} />
-            <span className="truncate">Faltam</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full font-mono text-label-sm tabular-nums ${
-                activeTab === 'remaining'
-                  ? 'bg-light-surface-variant text-light-primary'
-                  : 'bg-light-surface-container-lowest/70 text-light-on-surface-variant'
-              }`}
-            >
-              {remainingBadgeCount}
+            <AppIcon name="checklist" size={16} className="shrink-0" />
+            <span className="inline-flex items-center justify-center gap-1 min-w-0 max-w-full">
+              <span className="truncate leading-tight">Faltam</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full font-mono text-label-sm leading-none tabular-nums shrink-0 ${
+                  activeTab === 'remaining'
+                    ? 'bg-light-surface-variant text-light-primary'
+                    : 'bg-light-surface-container-lowest/70 text-light-on-surface-variant'
+                }`}
+              >
+                {remainingBadgeCount}
+              </span>
             </span>
           </button>
 
@@ -759,7 +836,7 @@ export const ShoppingScreen: React.FC = () => {
             aria-controls="panel-cart"
             aria-selected={activeTab === 'cart'}
             onClick={() => switchTab('cart')}
-            className={`flex items-center justify-center gap-gutter-xs min-h-[40px] px-gutter-sm rounded-lg font-label text-label-md transition-all duration-state-change cursor-pointer ${
+            className={`flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[48px] sm:min-h-[40px] px-1.5 sm:px-2 py-1.5 sm:py-1 rounded-lg font-label text-label-md transition-all duration-state-change cursor-pointer ${
               activeTab === 'cart'
                 ? 'bg-light-surface-container-lowest text-light-primary shadow-sm'
                 : 'text-light-on-surface-variant hover:text-light-on-surface'
@@ -769,25 +846,61 @@ export const ShoppingScreen: React.FC = () => {
               name="shopping_basket"
               size={16}
               filled={activeTab === 'cart'}
+              className="shrink-0"
             />
-            <span className="truncate">No carrinho</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-full font-mono text-label-sm tabular-nums ${
-                activeTab === 'cart'
-                  ? 'bg-light-primary text-light-on-primary'
-                  : purchased.length > 0
+            <span className="inline-flex items-center justify-center gap-1 min-w-0 max-w-full">
+              <span className="truncate leading-tight">Carrinho</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full font-mono text-label-sm leading-none tabular-nums shrink-0 ${
+                  activeTab === 'cart'
+                    ? 'bg-light-primary text-light-on-primary'
+                    : purchased.length > 0
+                      ? 'bg-light-surface-variant text-light-primary'
+                      : 'bg-light-surface-container-lowest/70 text-light-on-surface-variant'
+                }`}
+              >
+                {cartBadgeCount}
+              </span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="tab-all"
+            aria-controls="panel-all"
+            aria-selected={activeTab === 'all'}
+            onClick={() => switchTab('all')}
+            className={`flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 min-h-[48px] sm:min-h-[40px] px-1.5 sm:px-2 py-1.5 sm:py-1 rounded-lg font-label text-label-md transition-all duration-state-change cursor-pointer ${
+              activeTab === 'all'
+                ? 'bg-light-surface-container-lowest text-light-primary shadow-sm'
+                : 'text-light-on-surface-variant hover:text-light-on-surface'
+            }`}
+          >
+            <AppIcon
+              name="inventory_2"
+              size={16}
+              filled={activeTab === 'all'}
+              className="shrink-0"
+            />
+            <span className="inline-flex items-center justify-center gap-1 min-w-0 max-w-full">
+              <span className="truncate leading-tight">Todos</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full font-mono text-label-sm leading-none tabular-nums shrink-0 ${
+                  activeTab === 'all'
                     ? 'bg-light-surface-variant text-light-primary'
                     : 'bg-light-surface-container-lowest/70 text-light-on-surface-variant'
-              }`}
-            >
-              {cartBadgeCount}
+                }`}
+              >
+                {allBadgeCount}
+              </span>
             </span>
           </button>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 px-page-margin md:px-6 pt-gutter-md pb-32 flex flex-col gap-gutter-md">
+      <main className="flex-1 px-page-margin md:px-6 pt-gutter-lg pb-36 flex flex-col gap-gutter-md">
         {addedFeedback && (
           <div
             role="status"
@@ -960,7 +1073,7 @@ export const ShoppingScreen: React.FC = () => {
               </div>
             )}
           </section>
-        ) : (
+        ) : activeTab === 'cart' ? (
           <section
             id="panel-cart"
             role="tabpanel"
@@ -1089,6 +1202,81 @@ export const ShoppingScreen: React.FC = () => {
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-start">
                 {purchasedGroups.map((group) => renderCategoryCard(group, 'cart'))}
+              </div>
+            )}
+          </section>
+        ) : (
+          <section
+            id="panel-all"
+            role="tabpanel"
+            aria-labelledby="tab-all"
+            className="flex flex-col gap-gutter-md"
+          >
+            <div className="flex items-center justify-between gap-gutter-md">
+              <span className="font-label text-label-md text-light-on-surface-variant">
+                {isFiltering
+                  ? `Mostrando ${filteredAll.length} de ${totalItems} itens`
+                  : totalItems > 0
+                    ? `${remaining.length} pendentes · ${purchased.length} no carrinho`
+                    : 'Nenhum item nesta lista'}
+              </span>
+              {isFiltering ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="font-label text-label-md text-light-primary hover:underline shrink-0 cursor-pointer"
+                >
+                  Limpar filtro
+                </button>
+              ) : (
+                !normalizedQuery &&
+                allGroups.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={toggleAllGroups}
+                    className="font-label text-label-md text-light-primary hover:underline shrink-0 cursor-pointer whitespace-nowrap"
+                  >
+                    {allExpandedCollapsedState ? 'Expandir todas' : 'Recolher todas'}
+                  </button>
+                )
+              )}
+            </div>
+
+            {totalItems === 0 ? (
+              <div className="bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-sm">
+                <p className="font-headline text-title-lg text-light-on-surface">
+                  Lista vazia
+                </p>
+                <p className="font-body text-body-md text-light-on-surface-variant">
+                  Edite a lista para adicionar produtos ou começar suas compras.
+                </p>
+              </div>
+            ) : filteredAll.length === 0 ? (
+              <div className="bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-md">
+                <div className="flex items-start gap-gutter-md">
+                  <span className="w-10 h-10 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+                    <AppIcon name="search" size={20} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-body text-title-md text-light-on-surface">
+                      Nenhum item encontrado
+                    </p>
+                    <p className="font-body text-body-md text-light-on-surface-variant">
+                      Nenhum item da lista corresponde à busca atual.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="self-start px-gutter-lg py-gutter-sm min-h-[40px] rounded-full bg-light-surface-container-low text-light-on-surface font-label text-label-md cursor-pointer"
+                >
+                  Limpar filtro
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md items-start">
+                {allGroups.map((group) => renderCategoryCard(group, 'all'))}
               </div>
             )}
           </section>
@@ -1237,7 +1425,7 @@ export const ShoppingScreen: React.FC = () => {
                   </div>
                 )}
 
-                <div className="flex flex-col gap-gutter-xs overflow-y-auto max-h-[45vh] pr-0.5">
+                <div className="flex flex-col gap-gutter-xs overflow-y-auto max-h-[45vh] py-0.5 pr-gutter-md">
                   {categoryCatalogProducts.length === 0 ? (
                     <div className="rounded-xl bg-light-surface-container-low p-gutter-lg text-center flex flex-col gap-gutter-sm items-center">
                       <p className="font-body text-body-md text-light-on-surface-variant">
@@ -1599,7 +1787,7 @@ export const ShoppingScreen: React.FC = () => {
                 <AppIcon name="close" size={20} />
               </button>
             </div>
-            <div className="flex flex-col gap-gutter-md max-h-[60vh] overflow-y-auto">
+            <div className="flex flex-col gap-gutter-md max-h-[60vh] overflow-y-auto py-0.5 pr-gutter-md">
               {lists.map((l) => {
                 const isCurrent = l.id === activeList.id;
                 return (

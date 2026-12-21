@@ -62,7 +62,9 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS categories (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  icon TEXT NOT NULL
+  icon TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  default_collapsed INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS units (
@@ -140,6 +142,20 @@ CREATE TABLE IF NOT EXISTS app_meta (
 `;
 
 function ensureSchemaColumns(db: Database): void {
+  const categoryCols = queryAll<{ name: string }>(db, 'PRAGMA table_info(categories)').map(
+    (c) => String(c.name)
+  );
+  if (categoryCols.length > 0 && !categoryCols.includes('sort_order')) {
+    db.run('ALTER TABLE categories ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;');
+    const existingCats = queryAll<{ id: number }>(db, 'SELECT id FROM categories ORDER BY id ASC');
+    existingCats.forEach((cat, idx) => {
+      execStmt(db, 'UPDATE categories SET sort_order = ? WHERE id = ?', [idx, cat.id]);
+    });
+  }
+  if (categoryCols.length > 0 && !categoryCols.includes('default_collapsed')) {
+    db.run('ALTER TABLE categories ADD COLUMN default_collapsed INTEGER NOT NULL DEFAULT 0;');
+  }
+
   const listCols = queryAll<{ name: string }>(db, 'PRAGMA table_info(shopping_lists)').map(
     (c) => String(c.name)
   );
@@ -225,14 +241,20 @@ interface SnapshotData {
 function seedSnapshotIntoDb(db: Database, snapshot: SnapshotData): void {
   runInTransaction(db, () => {
     const categoryIdByName = new Map<string, number>();
-    for (const cat of snapshot.categories) {
+    snapshot.categories.forEach((cat, idx) => {
       execStmt(
         db,
-        'INSERT OR IGNORE INTO categories (id, name, icon) VALUES (?, ?, ?)',
-        [cat.id, cat.name.trim(), cat.icon]
+        'INSERT OR IGNORE INTO categories (id, name, icon, sort_order, default_collapsed) VALUES (?, ?, ?, ?, ?)',
+        [
+          cat.id,
+          cat.name.trim(),
+          cat.icon,
+          cat.sortOrder ?? idx,
+          cat.defaultCollapsed ? 1 : 0,
+        ]
       );
       categoryIdByName.set(cat.name.trim().toLowerCase(), cat.id);
-    }
+    });
 
     const unitIdByAbbr = new Map<string, number>();
     for (const u of snapshot.units) {
@@ -480,13 +502,21 @@ export class FeiraFacilDB {
   }
 
   getAllCategories(): Category[] {
-    return queryAll<{ id: number; name: string; icon: string }>(
+    return queryAll<{
+      id: number;
+      name: string;
+      icon: string;
+      sort_order: number;
+      default_collapsed: number;
+    }>(
       this.db,
-      'SELECT id, name, icon FROM categories ORDER BY id ASC'
+      'SELECT id, name, icon, sort_order, default_collapsed FROM categories ORDER BY sort_order ASC, id ASC'
     ).map((r) => ({
       id: Number(r.id),
       name: String(r.name),
       icon: String(r.icon),
+      sortOrder: Number(r.sort_order ?? 0),
+      defaultCollapsed: Boolean(Number(r.default_collapsed ?? 0)),
     }));
   }
 
@@ -668,7 +698,7 @@ export class FeiraFacilDB {
 
   /* ==================== CATEGORIES CRUD & CONSISTENCY ==================== */
 
-  addCategory(params: { name: string; icon: string }): void {
+  addCategory(params: { name: string; icon: string; defaultCollapsed?: boolean }): void {
     const name = params.name.trim();
     if (!name) throw new Error('Informe o nome da categoria.');
 
@@ -683,15 +713,20 @@ export class FeiraFacilDB {
 
     const nextId =
       (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM categories')?.m ?? 0) + 1;
+    const nextOrder =
+      (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(sort_order), -1) AS m FROM categories')?.m ?? -1) + 1;
     execStmt(
       this.db,
-      'INSERT INTO categories (id, name, icon) VALUES (?, ?, ?)',
-      [nextId, name, params.icon]
+      'INSERT INTO categories (id, name, icon, sort_order, default_collapsed) VALUES (?, ?, ?, ?, ?)',
+      [nextId, name, params.icon, nextOrder, params.defaultCollapsed ? 1 : 0]
     );
     this.persist();
   }
 
-  updateCategory(id: number, params: { name: string; icon: string }): void {
+  updateCategory(
+    id: number,
+    params: { name: string; icon: string; defaultCollapsed?: boolean }
+  ): void {
     const name = params.name.trim();
     if (!name) throw new Error('Informe o nome da categoria.');
 
@@ -704,11 +739,46 @@ export class FeiraFacilDB {
       throw new Error(`Já existe outra categoria chamada "${name}".`);
     }
 
-    execStmt(
+    if (params.defaultCollapsed !== undefined) {
+      execStmt(
+        this.db,
+        'UPDATE categories SET name = ?, icon = ?, default_collapsed = ? WHERE id = ?',
+        [name, params.icon, params.defaultCollapsed ? 1 : 0, id]
+      );
+    } else {
+      execStmt(
+        this.db,
+        'UPDATE categories SET name = ?, icon = ? WHERE id = ?',
+        [name, params.icon, id]
+      );
+    }
+    this.persist();
+  }
+
+  reorderCategories(orderedIds: number[]): void {
+    runInTransaction(this.db, () => {
+      orderedIds.forEach((id, idx) => {
+        execStmt(this.db, 'UPDATE categories SET sort_order = ? WHERE id = ?', [idx, id]);
+      });
+    });
+    this.persist();
+  }
+
+  setCategoriesPresentation(mode: 'expanded' | 'collapsed' | 'first-open'): void {
+    const ordered = queryAll<{ id: number }>(
       this.db,
-      'UPDATE categories SET name = ?, icon = ? WHERE id = ?',
-      [name, params.icon, id]
+      'SELECT id FROM categories ORDER BY sort_order ASC, id ASC'
     );
+    runInTransaction(this.db, () => {
+      ordered.forEach((cat, idx) => {
+        const collapsed =
+          mode === 'collapsed' ? 1 : mode === 'first-open' ? (idx === 0 ? 0 : 1) : 0;
+        execStmt(this.db, 'UPDATE categories SET default_collapsed = ? WHERE id = ?', [
+          collapsed,
+          cat.id,
+        ]);
+      });
+    });
     this.persist();
   }
 
@@ -1500,13 +1570,13 @@ export class FeiraFacilDB {
 
     runInTransaction(exportDb, () => {
       if (payload.data.categories) {
-        for (const c of payload.data.categories) {
+        payload.data.categories.forEach((c, idx) => {
           execStmt(
             exportDb,
-            'INSERT INTO categories (id, name, icon) VALUES (?, ?, ?)',
-            [c.id, c.name, c.icon]
+            'INSERT INTO categories (id, name, icon, sort_order, default_collapsed) VALUES (?, ?, ?, ?, ?)',
+            [c.id, c.name, c.icon, c.sortOrder ?? idx, c.defaultCollapsed ? 1 : 0]
           );
-        }
+        });
       }
       if (payload.data.units) {
         for (const u of payload.data.units) {
@@ -1795,17 +1865,20 @@ export class FeiraFacilDB {
 
       // 1. Categories
       if (selected.has('categories') && payload.data.categories) {
-        for (const cat of payload.data.categories) {
+        payload.data.categories.forEach((cat, idx) => {
+          const orderVal = cat.sortOrder ?? idx;
+          const collapsedVal = cat.defaultCollapsed ? 1 : 0;
           const existingByName = queryOne<{ id: number }>(
             this.db,
             'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
             [cat.name.trim()]
           );
           if (existingByName) {
-            execStmt(this.db, 'UPDATE categories SET icon = ? WHERE id = ?', [
-              cat.icon,
-              existingByName.id,
-            ]);
+            execStmt(
+              this.db,
+              'UPDATE categories SET icon = ?, sort_order = ?, default_collapsed = ? WHERE id = ?',
+              [cat.icon, orderVal, collapsedVal, existingByName.id]
+            );
           } else {
             const existingById = queryOne<{ id: number }>(
               this.db,
@@ -1817,11 +1890,11 @@ export class FeiraFacilDB {
               : cat.id;
             execStmt(
               this.db,
-              'INSERT INTO categories (id, name, icon) VALUES (?, ?, ?)',
-              [targetId, cat.name.trim(), cat.icon]
+              'INSERT INTO categories (id, name, icon, sort_order, default_collapsed) VALUES (?, ?, ?, ?, ?)',
+              [targetId, cat.name.trim(), cat.icon, orderVal, collapsedVal]
             );
           }
-        }
+        });
       }
 
       // 2. Units

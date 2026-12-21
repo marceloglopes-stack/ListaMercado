@@ -49,7 +49,7 @@ export const ProductsScreen: React.FC = () => {
   return (
     <AppShell>
       {/* Contextual Header */}
-      <header className="sticky top-12 md:top-16 z-20 bg-light-surface/95 backdrop-blur-sm px-page-margin md:px-6 pt-gutter-md md:pt-gutter-xl pb-gutter-md border-b border-light-outline-variant/40 flex flex-col gap-gutter-md">
+      <header className="sticky top-12 md:top-16 z-20 bg-light-surface/95 backdrop-blur-sm px-page-margin md:px-6 pt-gutter-md md:pt-gutter-xl pb-gutter-sm border-b border-light-outline-variant/40 flex flex-col gap-gutter-md">
         <div className="flex items-center justify-between gap-gutter-sm">
           <div className="flex items-center gap-gutter-md min-w-0">
             <button
@@ -99,7 +99,7 @@ export const ProductsScreen: React.FC = () => {
         </label>
 
         {/* Category Chips */}
-        <div className="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs">
+        <div className="flex items-center gap-gutter-sm overflow-x-auto pt-0.5 pb-gutter-md">
           {categoryTabs.map((cat) => {
             const active = activeCategory === cat;
             return (

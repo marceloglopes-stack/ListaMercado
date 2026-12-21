@@ -141,3 +141,77 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-accent: #FF8C5A;
+  --color-success: #6DD097;
+  --color-on-success: #062916;
+  --color-warning: #F5B041;
+  --color-on-warning: #2A1900;
+
+  --color-light-primary: #6DD097;
+  --color-light-on-primary: #062916;
+  --color-light-primary-container: #86DDA9;
+  --color-light-on-primary-container: #E2F7E9;
+  --color-light-secondary: #FFA076;
+  --color-light-on-secondary: #3D1300;
+  --color-light-secondary-container: #7A2E0D;
+  --color-light-on-secondary-container: #FFDCC9;
+  --color-light-tertiary: #FFB2BA;
+  --color-light-on-tertiary: #4D151F;
+  --color-light-tertiary-container: #6E2934;
+  --color-light-on-tertiary-container: #FFD9DC;
+  --color-light-error: #FF897D;
+  --color-light-on-error: #4E0806;
+  --color-light-error-container: #5C1916;
+  --color-light-on-error-container: #FFDAD6;
+  --color-light-background: #111412;
+  --color-light-on-background: #E8ECE8;
+  --color-light-surface: #111412;
+  --color-light-surface-dim: #0C0F0D;
+  --color-light-surface-bright: #2B312D;
+  --color-light-surface-container-lowest: #191D1A;
+  --color-light-surface-container-low: #1F2420;
+  --color-light-surface-container: #252B27;
+  --color-light-surface-container-high: #2D342F;
+  --color-light-surface-container-highest: #363E38;
+  --color-light-on-surface: #E8ECE8;
+  --color-light-surface-variant: #1D3326;
+  --color-light-on-surface-variant: #B4BEB5;
+  --color-light-outline: #7E887F;
+  --color-light-outline-variant: #343D35;
+  --color-light-inverse-surface: #E6EAE6;
+  --color-light-inverse-on-surface: #1B1C1A;
+  --color-light-inverse-primary: #004526;
+}
+
+/* Subtle, theme-aware scrollbars across light and dark modes */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-light-outline) 35%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--color-light-outline) 35%, transparent);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-light-outline) 55%, transparent);
+}
+

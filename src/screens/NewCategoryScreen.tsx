@@ -20,12 +20,21 @@ const CATEGORY_ICONS = [
 ];
 
 export const NewCategoryScreen: React.FC = () => {
-  const { products, editingCategory, addCategory, updateCategory, navigate } = useApp();
+  const {
+    products,
+    editingCategory,
+    addCategory,
+    updateCategory,
+    navigate,
+  } = useApp();
 
   const isEditing = Boolean(editingCategory);
 
-  const [name, setName] = useState(editingCategory?.name ?? 'Bebidas');
+  const [name, setName] = useState(editingCategory?.name ?? '');
   const [selectedIcon, setSelectedIcon] = useState(editingCategory?.icon ?? 'local_drink');
+  const [defaultCollapsed, setDefaultCollapsed] = useState(
+    Boolean(editingCategory?.defaultCollapsed)
+  );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [savedSummary, setSavedSummary] = useState('');
@@ -33,6 +42,7 @@ export const NewCategoryScreen: React.FC = () => {
   useEffect(() => {
     setName(editingCategory?.name ?? '');
     setSelectedIcon(editingCategory?.icon ?? 'local_drink');
+    setDefaultCollapsed(Boolean(editingCategory?.defaultCollapsed));
     setErrorMsg(null);
   }, [editingCategory]);
 
@@ -49,10 +59,18 @@ export const NewCategoryScreen: React.FC = () => {
 
     try {
       if (editingCategory) {
-        updateCategory(editingCategory.id, { name: finalName, icon: selectedIcon });
+        updateCategory(editingCategory.id, {
+          name: finalName,
+          icon: selectedIcon,
+          defaultCollapsed,
+        });
         setSavedSummary(`Setor "${finalName}" atualizado e aplicado aos produtos vinculados.`);
       } else {
-        addCategory({ name: finalName, icon: selectedIcon });
+        addCategory({
+          name: finalName,
+          icon: selectedIcon,
+          defaultCollapsed,
+        });
         setSavedSummary(`Setor "${finalName}" pronto para classificar produtos.`);
       }
       setErrorMsg(null);
@@ -114,7 +132,8 @@ export const NewCategoryScreen: React.FC = () => {
               </h2>
               <p className="font-body text-body-md text-light-on-surface-variant">
                 <span className="tabular-nums">{linkedCount}</span>{' '}
-                {linkedCount === 1 ? 'produto' : 'produtos'}
+                {linkedCount === 1 ? 'produto' : 'produtos'} ·{' '}
+                {defaultCollapsed ? 'Inicia recolhida' : 'Inicia aberta'}
               </p>
             </div>
           </article>
@@ -159,6 +178,45 @@ export const NewCategoryScreen: React.FC = () => {
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-gutter-sm">
+            <div>
+              <span className="font-label text-label-md text-light-on-surface">
+                Exibição inicial em &ldquo;Ir às compras&rdquo;
+              </span>
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Define se o card desta categoria abre expandido ou recolhido por padrão.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <button
+                type="button"
+                aria-pressed={!defaultCollapsed}
+                onClick={() => setDefaultCollapsed(false)}
+                className={`min-h-[44px] px-gutter-md py-gutter-sm rounded-xl inline-flex items-center justify-center gap-gutter-xs font-label text-label-md transition-colors cursor-pointer ${
+                  !defaultCollapsed
+                    ? 'bg-light-primary text-light-on-primary shadow-sm'
+                    : 'bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container'
+                }`}
+              >
+                <AppIcon name="unfold_more" size={18} />
+                <span>Aberta</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={defaultCollapsed}
+                onClick={() => setDefaultCollapsed(true)}
+                className={`min-h-[44px] px-gutter-md py-gutter-sm rounded-xl inline-flex items-center justify-center gap-gutter-xs font-label text-label-md transition-colors cursor-pointer ${
+                  defaultCollapsed
+                    ? 'bg-light-primary text-light-on-primary shadow-sm'
+                    : 'bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container'
+                }`}
+              >
+                <AppIcon name="unfold_less" size={18} />
+                <span>Recolhida</span>
+              </button>
             </div>
           </div>
         </section>

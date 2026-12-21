@@ -6,6 +6,7 @@
 import React, { Suspense, lazy } from 'react';
 import { AppLogo } from './components/AppLogo';
 import { AppProvider, useApp } from './context/AppContext';
+import { ThemeProvider } from './context/ThemeContext';
 
 const ListsScreen = lazy(() =>
   import('./screens/ListsScreen').then((m) => ({ default: m.ListsScreen }))
@@ -52,6 +53,9 @@ const NewPaymentScreen = lazy(() =>
 const BackupRestoreScreen = lazy(() =>
   import('./screens/BackupRestoreScreen').then((m) => ({ default: m.BackupRestoreScreen }))
 );
+const AboutScreen = lazy(() =>
+  import('./screens/AboutScreen').then((m) => ({ default: m.AboutScreen }))
+);
 
 const ScreenFallback: React.FC = () => (
   <div className="min-h-screen bg-light-surface text-light-on-surface flex flex-col items-center justify-center gap-gutter-md">
@@ -96,6 +100,8 @@ const ScreenRouter: React.FC = () => {
       return <NewPaymentScreen />;
     case 'backup':
       return <BackupRestoreScreen />;
+    case 'about':
+      return <AboutScreen />;
     default:
       return <ListsScreen />;
   }
@@ -103,10 +109,12 @@ const ScreenRouter: React.FC = () => {
 
 export default function App() {
   return (
-    <AppProvider>
-      <Suspense fallback={<ScreenFallback />}>
-        <ScreenRouter />
-      </Suspense>
-    </AppProvider>
+    <ThemeProvider>
+      <AppProvider>
+        <Suspense fallback={<ScreenFallback />}>
+          <ScreenRouter />
+        </Suspense>
+      </AppProvider>
+    </ThemeProvider>
   );
 }

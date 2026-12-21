@@ -304,7 +304,7 @@ export const NewListScreen: React.FC = () => {
           </label>
 
           {/* Category Filter Chips */}
-          <div className="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs">
+          <div className="flex items-center gap-gutter-sm overflow-x-auto pt-0.5 pb-gutter-md">
             {categoryTabs.map((cat) => {
               const active = activeCategory === cat;
               return (

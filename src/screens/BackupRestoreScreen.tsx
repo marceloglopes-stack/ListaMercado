@@ -1,20 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
-import { AppLogo } from '../components/AppLogo';
 import { AppShell } from '../components/AppShell';
 import { SuccessModal } from '../components/SuccessModal';
-import {
-  APP_BUILD_DATE,
-  APP_DB_SCHEMA_VERSION,
-  APP_DESCRIPTION,
-  APP_NAME,
-  APP_RELEASE_NOTES,
-  APP_VERSION,
-} from '../config/appInfo';
 import { useApp } from '../context/AppContext';
 import { FeiraFacilDB } from '../db/sqlite';
 import type { BackupPayload, BackupSectionKey } from '../types';
-import { formatISOToBR, getTodayISO } from '../utils/format';
+import { getTodayISO } from '../utils/format';
 
 interface SectionMeta {
   key: BackupSectionKey;
@@ -104,7 +95,7 @@ function toggleWithDependencies(
   return Array.from(next);
 }
 
-type SecurityView = 'hub' | 'export' | 'restore' | 'about';
+type SecurityView = 'hub' | 'export' | 'restore';
 
 export const BackupRestoreScreen: React.FC = () => {
   const {
@@ -170,11 +161,6 @@ export const BackupRestoreScreen: React.FC = () => {
   const totalRecords = useMemo(
     () => Object.values(liveCounts).reduce((sum, n) => sum + n, 0),
     [liveCounts]
-  );
-
-  const formattedBuildDate = useMemo(
-    () => formatISOToBR(APP_BUILD_DATE),
-    []
   );
 
   const handleExportJSON = () => {
@@ -294,21 +280,9 @@ export const BackupRestoreScreen: React.FC = () => {
       subtitle: 'Importe um arquivo JSON ou SQLite para mesclar ou substituir dados',
       icon: 'upload_file',
     },
-    {
-      key: 'about',
-      title: 'Sobre o app',
-      subtitle: 'Versão instalada, novidades e detalhes técnicos',
-      icon: 'info',
-      badge: `v${APP_VERSION}`,
-    },
   ];
 
-  const subViewTitle =
-    view === 'export'
-      ? 'Exportar backup'
-      : view === 'restore'
-        ? 'Restaurar backup'
-        : 'Sobre o app';
+  const subViewTitle = view === 'export' ? 'Exportar backup' : 'Restaurar backup';
 
   return (
     <AppShell showBottomNav={view === 'hub'}>
@@ -320,7 +294,7 @@ export const BackupRestoreScreen: React.FC = () => {
               Segurança
             </h1>
             <p className="font-body text-body-md text-light-on-surface-variant text-balance">
-              Exporte, restaure backups e consulte a versão do aplicativo (
+              Exporte e restaure backups da base SQLite local (
               <span className="font-mono text-mono-sm">{storageKB} KB</span>)
             </p>
           </>
@@ -339,15 +313,7 @@ export const BackupRestoreScreen: React.FC = () => {
                 {subViewTitle}
               </h1>
               <p className="font-body text-body-md text-light-on-surface-variant">
-                {view === 'about' ? (
-                  <>
-                    {APP_NAME} · <span className="font-mono text-mono-sm">v{APP_VERSION}</span>
-                  </>
-                ) : (
-                  <>
-                    Base SQLite local (<span className="font-mono text-mono-sm">{storageKB} KB</span>)
-                  </>
-                )}
+                Base SQLite local (<span className="font-mono text-mono-sm">{storageKB} KB</span>)
               </p>
             </div>
           </div>
@@ -510,7 +476,7 @@ export const BackupRestoreScreen: React.FC = () => {
               </div>
             </section>
           </>
-        ) : view === 'restore' ? (
+        ) : (
           <>
             {/* File Picker */}
             <section className="bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-md">
@@ -726,115 +692,6 @@ export const BackupRestoreScreen: React.FC = () => {
                 </section>
               </>
             )}
-          </>
-        ) : (
-          <>
-            {/* App Identity & Version Card */}
-            <section className="bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-lg">
-              <div className="flex items-center gap-gutter-lg min-w-0">
-                <AppLogo size={56} className="shrink-0" />
-                <div className="min-w-0">
-                  <h2 className="font-headline text-headline-md text-light-on-surface">
-                    {APP_NAME}
-                  </h2>
-                  <p className="font-body text-body-md text-light-on-surface-variant text-balance mt-0.5">
-                    {APP_DESCRIPTION}
-                  </p>
-                </div>
-              </div>
-              <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-1 shrink-0 pt-gutter-sm sm:pt-0 border-t sm:border-t-0 border-light-outline-variant/40">
-                <span className="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-variant text-light-primary font-mono text-mono-md font-semibold tabular-nums">
-                  v{APP_VERSION}
-                </span>
-                <span className="font-body text-label-md font-normal text-light-on-surface-variant">
-                  Compilação {formattedBuildDate}
-                </span>
-              </div>
-            </section>
-
-            {/* Technical Info Grid */}
-            <section className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-              <article className="bg-light-surface-container-lowest rounded-xl p-gutter-lg shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">
-                  Versão da base local
-                </span>
-                <span className="font-mono text-mono-lg text-light-primary tabular-nums">
-                  SQLite v{APP_DB_SCHEMA_VERSION}
-                </span>
-                <span className="font-body text-label-md font-normal text-light-on-surface-variant">
-                  {totalRecords} registros armazenados
-                </span>
-              </article>
-
-              <article className="bg-light-surface-container-lowest rounded-xl p-gutter-lg shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">
-                  Espaço utilizado
-                </span>
-                <span className="font-mono text-mono-lg text-light-on-surface tabular-nums">
-                  {storageKB} KB
-                </span>
-                <span className="font-body text-label-md font-normal text-light-on-surface-variant">
-                  Salvo localmente no navegador
-                </span>
-              </article>
-
-              <article className="bg-light-surface-container-lowest rounded-xl p-gutter-lg shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">
-                  Modo de operação
-                </span>
-                <span className="font-headline text-title-lg text-light-on-surface">
-                  Off-line (PWA)
-                </span>
-                <span className="font-body text-label-md font-normal text-light-on-surface-variant">
-                  Funciona sem conexão à internet
-                </span>
-              </article>
-            </section>
-
-            {/* Release History */}
-            <section className="bg-light-surface-container-lowest rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col gap-gutter-lg">
-              <div>
-                <h2 className="font-headline text-title-lg text-light-on-surface">
-                  Histórico de versões
-                </h2>
-                <p className="font-body text-body-md text-light-on-surface-variant">
-                  Registro das principais melhorias entregues no aplicativo
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-gutter-lg">
-                {APP_RELEASE_NOTES.map((release) => (
-                  <article
-                    key={release.version}
-                    className="rounded-xl bg-light-surface-container-low p-gutter-lg flex flex-col gap-gutter-sm"
-                  >
-                    <div className="flex items-center justify-between gap-gutter-sm">
-                      <span className="font-mono text-mono-md font-semibold text-light-primary tabular-nums">
-                        Versão {release.version}
-                      </span>
-                      <span className="font-body text-label-md font-normal text-light-on-surface-variant tabular-nums">
-                        {release.date}
-                      </span>
-                    </div>
-                    <ul className="flex flex-col gap-gutter-xs">
-                      {release.highlights.map((note, idx) => (
-                        <li
-                          key={idx}
-                          className="flex items-start gap-gutter-sm font-body text-body-md text-light-on-surface"
-                        >
-                          <AppIcon
-                            name="check_circle"
-                            size={16}
-                            className="text-light-primary mt-0.5 shrink-0"
-                          />
-                          <span>{note}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </article>
-                ))}
-              </div>
-            </section>
           </>
         )}
       </main>

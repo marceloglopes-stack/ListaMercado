@@ -13,7 +13,8 @@ export type ScreenRoute =
   | 'new-unit'
   | 'payments'
   | 'new-payment'
-  | 'backup';
+  | 'backup'
+  | 'about';
 
 export interface Product {
   id: number;
@@ -27,6 +28,8 @@ export interface Category {
   id: number;
   name: string;
   icon: string;
+  sortOrder?: number;
+  defaultCollapsed?: boolean;
 }
 
 export type UnitCountingMode = 'Inteira (1, 2, 3)' | 'Fracionada (0,5 / 1,5)';
