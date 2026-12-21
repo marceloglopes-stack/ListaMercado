@@ -8,13 +8,15 @@ export const OfflineIndicator: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div
+    <span
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 inline-flex items-center gap-2 rounded-full bg-warning text-on-warning px-4 py-2 font-label text-label-md shadow-lg whitespace-nowrap pointer-events-none"
+      title="Modo off-line — dados salvos localmente"
+      className="inline-flex items-center gap-1 rounded-full bg-warning/10 border border-warning/25 text-warning px-2 py-0.5 font-label text-label-sm whitespace-nowrap shrink-0"
     >
-      <AppIcon name="wifi_off" size={15} />
-      <span>Modo off-line — dados salvos localmente</span>
-    </div>
+      <AppIcon name="wifi_off" size={12} />
+      <span>Off-line</span>
+      <span className="hidden lg:inline opacity-80">· local</span>
+    </span>
   );
 };

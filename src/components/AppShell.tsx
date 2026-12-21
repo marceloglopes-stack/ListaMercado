@@ -60,17 +60,20 @@ export const AppShell: React.FC<AppShellProps> = ({ children, showBottomNav = fa
     <div className="min-h-screen bg-light-surface text-light-on-surface flex flex-col">
       {/* Desktop 3-Zone Top Bar (hidden on mobile to preserve Stitch mobile shell) */}
       <header className="hidden md:block sticky top-0 z-30 bg-light-surface/95 backdrop-blur-md border-b border-light-outline-variant/40">
-        <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
-          <button
-            type="button"
-            onClick={() => navigate('lists')}
-            className="inline-flex items-center gap-2.5 font-headline text-title-lg font-bold tracking-tight text-light-primary whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <AppLogo size={32} />
-            <span>Mercado em Dia</span>
-          </button>
+        <div className="max-w-5xl mx-auto px-4 lg:px-6 h-16 flex items-center justify-between gap-3 lg:gap-6">
+          <div className="flex items-center gap-2 lg:gap-3 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('lists')}
+              className="inline-flex items-center gap-2.5 font-headline text-title-lg font-bold tracking-tight text-light-primary whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <AppLogo size={32} />
+              <span>Mercado em Dia</span>
+            </button>
+            <OfflineIndicator />
+          </div>
 
-          <nav aria-label="Navegação principal desktop" className="flex items-center gap-6">
+          <nav aria-label="Navegação principal desktop" className="flex items-center gap-3 lg:gap-6">
             {NAV_ITEMS.map((item) => {
               const isActive = item.activeFor.includes(route);
               return (
@@ -92,7 +95,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, showBottomNav = fa
             })}
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <PWAInstallButton variant="compact" />
             <button
               type="button"
@@ -109,7 +112,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children, showBottomNav = fa
       {/* Main Centered Container (390px mobile-faithful, expanding cleanly to max-w-5xl on desktop) */}
       <div className="w-full max-w-[430px] md:max-w-5xl mx-auto flex-1 flex flex-col relative bg-light-surface">
         {/* Mobile Brand Bar (matches desktop top bar across all screens) */}
-        <div className="md:hidden sticky top-0 z-30 h-12 px-page-margin bg-light-surface/95 backdrop-blur-md border-b border-light-outline-variant/30 flex items-center justify-between gap-gutter-sm">
+        <div className="md:hidden sticky top-0 z-30 h-12 px-4 bg-light-surface/95 backdrop-blur-md border-b border-light-outline-variant/30 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => navigate('lists')}
@@ -118,12 +121,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, showBottomNav = fa
             <AppLogo size={26} />
             <span>Mercado em Dia</span>
           </button>
-          <PWAInstallButton variant="compact" />
+          <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+            <OfflineIndicator />
+            <PWAInstallButton variant="compact" />
+          </div>
         </div>
         {children}
       </div>
-
-      <OfflineIndicator />
 
       {/* Mobile Bottom App Navigation (Matching Stitch Destination Shell) */}
       {showBottomNav && (

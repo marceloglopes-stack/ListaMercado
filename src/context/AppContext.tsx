@@ -83,9 +83,15 @@ interface AppContextValue {
   startEditPayment: (payment: PaymentMethod) => void;
 
   // Lists & Shopping
-  createList: (name: string, store: string, items: ShoppingListItem[]) => string;
-  updateList: (listId: string, name: string, store: string, items: ShoppingListItem[]) => void;
-  updateListMeta: (listId: string, name: string, store: string) => void;
+  createList: (name: string, store: string, items: ShoppingListItem[], budget?: number) => string;
+  updateList: (
+    listId: string,
+    name: string,
+    store: string,
+    items: ShoppingListItem[],
+    budget?: number
+  ) => void;
+  updateListMeta: (listId: string, name: string, store: string, budget?: number) => void;
   checkDeleteList: (listId: string) => DeleteCheckResult;
   deleteList: (listId: string) => void;
   addProductToList: (listId: string, product: Product, qty?: number) => void;
@@ -94,6 +100,7 @@ interface AppContextValue {
   toggleListItemChecked: (listId: string, itemId: number) => void;
   updateListItemEntry: (listId: string, itemId: number, qty: number, price: number) => void;
   updateListStore: (listId: string, store: string) => void;
+  updateListBudget: (listId: string, budget?: number) => void;
 
   // Purchases
   registerPurchase: (params: {
@@ -102,12 +109,14 @@ interface AppContextValue {
     dateISO: string;
     payment: PaymentMethod;
     total: number;
+    budget?: number;
+    listName?: string;
     items: PurchaseRecordItem[];
   }) => void;
   deletePurchase: (id: number) => void;
 
   // Products
-  addProduct: (params: { name: string; brand?: string; category: string; unit: string }) => void;
+  addProduct: (params: { name: string; brand?: string; category: string; unit: string }) => Product;
   updateProduct: (
     id: number,
     params: { name: string; brand?: string; category: string; unit: string }
@@ -146,6 +155,7 @@ interface AppContextValue {
     mode: 'merge' | 'replace'
   ) => void;
   clearDatabase: (sectionsToClear: BackupSectionKey[]) => BackupSectionKey[];
+  resetToSeed: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -292,19 +302,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     syncFromDb();
   };
 
-  const createList = (name: string, store: string, items: ShoppingListItem[]): string => {
-    const newId = requireDb().createList(name, store, items);
+  const createList = (
+    name: string,
+    store: string,
+    items: ShoppingListItem[],
+    budget?: number
+  ): string => {
+    const newId = requireDb().createList(name, store, items, budget);
     syncFromDb();
     return newId;
   };
 
-  const updateList = (listId: string, name: string, store: string, items: ShoppingListItem[]) => {
-    requireDb().updateList(listId, name, store, items);
+  const updateList = (
+    listId: string,
+    name: string,
+    store: string,
+    items: ShoppingListItem[],
+    budget?: number
+  ) => {
+    requireDb().updateList(listId, name, store, items, budget);
     syncFromDb();
   };
 
-  const updateListMeta = (listId: string, name: string, store: string) => {
-    requireDb().updateListMeta(listId, name, store);
+  const updateListMeta = (listId: string, name: string, store: string, budget?: number) => {
+    requireDb().updateListMeta(listId, name, store, budget);
     syncFromDb();
   };
 
@@ -347,6 +368,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     syncFromDb();
   };
 
+  const updateListBudget = (listId: string, budget?: number) => {
+    requireDb().updateListBudget(listId, budget);
+    syncFromDb();
+  };
+
   const registerPurchase: AppContextValue['registerPurchase'] = (params) => {
     requireDb().registerPurchase(params);
     syncFromDb();
@@ -358,8 +384,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addProduct: AppContextValue['addProduct'] = (params) => {
-    requireDb().addProduct(params);
+    const created = requireDb().addProduct(params);
     syncFromDb();
+    return created;
   };
 
   const updateProduct: AppContextValue['updateProduct'] = (id, params) => {
@@ -468,6 +495,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return cleared;
   };
 
+  const resetToSeed = () => {
+    requireDb().resetToSeed();
+    setEditingList(null);
+    setEditingProduct(null);
+    setEditingCategory(null);
+    setEditingUnit(null);
+    setEditingPayment(null);
+    syncFromDb();
+  };
+
   if (dbError) {
     return (
       <div className="min-h-screen bg-light-surface text-light-on-surface flex items-center justify-center p-6">
@@ -538,6 +575,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleListItemChecked,
         updateListItemEntry,
         updateListStore,
+        updateListBudget,
         registerPurchase,
         deletePurchase,
         addProduct,
@@ -561,6 +599,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         parseBackupFile,
         restoreBackup,
         clearDatabase,
+        resetToSeed,
       }}
     >
       {children}

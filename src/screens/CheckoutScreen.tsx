@@ -5,14 +5,16 @@ import { SuccessModal } from '../components/SuccessModal';
 import { useApp } from '../context/AppContext';
 import {
   formatBRL,
+  formatBRLInput,
   formatISOToBR,
   formatQty,
   getTodayISO,
   getYesterdayISO,
+  parseBRLInput,
 } from '../utils/format';
 
 export const CheckoutScreen: React.FC = () => {
-  const { activeList, payments, registerPurchase, navigate } = useApp();
+  const { activeList, payments, registerPurchase, updateListBudget, navigate } = useApp();
 
   const todayISO = getTodayISO();
   const yesterdayISO = getYesterdayISO();
@@ -20,6 +22,8 @@ export const CheckoutScreen: React.FC = () => {
   const [itemsExpanded, setItemsExpanded] = useState(false);
   const [dateISO, setDateISO] = useState(todayISO);
   const [storeName, setStoreName] = useState(activeList?.store || 'Atacadão Central');
+  const [editingBudget, setEditingBudget] = useState(false);
+  const [budgetInput, setBudgetInput] = useState(() => formatBRLInput(activeList?.budget));
   const [selectedPaymentId, setSelectedPaymentId] = useState<number>(
     payments[0]?.id ?? 1
   );
@@ -37,14 +41,29 @@ export const CheckoutScreen: React.FC = () => {
     [checkedItems]
   );
 
+  const effectiveBudget = editingBudget
+    ? parseBRLInput(budgetInput)
+    : activeList?.budget;
+
   const selectedPayment = useMemo(
     () => payments.find((p) => p.id === selectedPaymentId) ?? payments[0],
     [payments, selectedPaymentId]
   );
 
+  const handleSaveBudgetInline = () => {
+    if (!activeList) return;
+    const parsed = parseBRLInput(budgetInput);
+    updateListBudget(activeList.id, parsed);
+    setEditingBudget(false);
+  };
+
   const handleRegister = () => {
     if (!activeList || !selectedPayment) return;
     const finalStore = storeName.trim() || 'Supermercado';
+    const finalBudget = editingBudget ? parseBRLInput(budgetInput) : activeList.budget;
+    if (editingBudget) {
+      updateListBudget(activeList.id, finalBudget);
+    }
     const recordItems = checkedItems.map((item) => ({
       name:
         item.unit === 'kg'
@@ -59,6 +78,8 @@ export const CheckoutScreen: React.FC = () => {
       dateISO,
       payment: selectedPayment,
       total: Number(cartTotal.toFixed(2)),
+      budget: finalBudget,
+      listName: activeList.name,
       items: recordItems,
     });
 
@@ -130,6 +151,113 @@ export const CheckoutScreen: React.FC = () => {
                 <AppIcon name={itemsExpanded ? 'expand_less' : 'expand_more'} size={16} />
               </button>
             </header>
+
+            {/* Budget Comparison (Previsto x Realizado) */}
+            <div className="rounded-lg bg-light-surface-container-low p-gutter-md flex flex-col gap-gutter-xs">
+              {editingBudget ? (
+                <div className="flex flex-col sm:flex-row sm:items-center gap-gutter-sm">
+                  <div className="relative flex items-center flex-1">
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant absolute left-3 pointer-events-none">
+                      R$
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      autoFocus
+                      value={budgetInput}
+                      onChange={(e) => setBudgetInput(e.target.value)}
+                      placeholder="Meta prevista (0,00)"
+                      className="w-full rounded-md bg-light-surface-container-lowest border border-light-outline-variant pl-10 pr-3 py-2 font-mono text-mono-md text-light-on-surface focus:border-light-primary focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-gutter-xs shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleSaveBudgetInline}
+                      className="px-gutter-md py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md cursor-pointer"
+                    >
+                      Salvar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBudgetInput(formatBRLInput(activeList?.budget));
+                        setEditingBudget(false);
+                      }}
+                      className="px-gutter-md py-2 rounded-full bg-light-surface-container text-light-on-surface font-label text-label-md cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : effectiveBudget && effectiveBudget > 0 ? (() => {
+                const diff = effectiveBudget - cartTotal;
+                const isOver = diff < 0;
+                const ratio = Math.min(100, Math.round((cartTotal / effectiveBudget) * 100));
+                return (
+                  <>
+                    <div className="flex items-center justify-between gap-gutter-sm">
+                      <span className="font-label text-label-md text-light-on-surface-variant">
+                        Orçamento previsto:{' '}
+                        <span className="font-mono text-light-on-surface tabular-nums font-semibold">
+                          {formatBRL(effectiveBudget)}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBudgetInput(formatBRLInput(effectiveBudget));
+                          setEditingBudget(true);
+                        }}
+                        className="font-label text-label-sm text-light-primary hover:underline cursor-pointer shrink-0"
+                      >
+                        Editar meta
+                      </button>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-surface-enter ${
+                          isOver ? 'bg-light-error' : ratio >= 85 ? 'bg-warning' : 'bg-light-primary'
+                        }`}
+                        style={{ width: `${ratio}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-gutter-sm text-label-sm">
+                      <span
+                        className={`font-label font-semibold ${
+                          isOver ? 'text-light-error' : 'text-light-primary'
+                        }`}
+                      >
+                        {isOver
+                          ? `Acima da meta em ${formatBRL(Math.abs(diff))}`
+                          : diff === 0
+                            ? 'Exatamente no limite previsto'
+                            : `Economia de ${formatBRL(diff)}`}
+                      </span>
+                      <span className="font-mono text-light-on-surface-variant tabular-nums">
+                        {Math.round((cartTotal / effectiveBudget) * 100)}% usado
+                      </span>
+                    </div>
+                  </>
+                );
+              })() : (
+                <div className="flex items-center justify-between gap-gutter-sm">
+                  <span className="font-body text-body-md text-light-on-surface-variant">
+                    Nenhum orçamento previsto para esta lista.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBudgetInput('');
+                      setEditingBudget(true);
+                    }}
+                    className="font-label text-label-md text-light-primary hover:underline cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    + Definir meta
+                  </button>
+                </div>
+              )}
+            </div>
 
             {itemsExpanded && (
               <div className="border-t border-light-outline-variant/50 pt-gutter-md flex flex-col gap-gutter-sm">

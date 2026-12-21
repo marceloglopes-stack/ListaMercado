@@ -43,3 +43,32 @@ export function getMonthLabelFromISO(iso: string): string {
   const idx = Number(parts[1]) - 1;
   return months[idx] ?? 'Mês';
 }
+
+export function parseBRLInput(raw: string): number | undefined {
+  const cleaned = raw
+    .replace(/[^\d.,]/g, '')
+    .trim();
+  if (!cleaned) return undefined;
+
+  let normalized = cleaned;
+  const lastComma = cleaned.lastIndexOf(',');
+  const lastDot = cleaned.lastIndexOf('.');
+  if (lastComma > -1 && lastDot > -1) {
+    if (lastComma > lastDot) {
+      normalized = cleaned.replace(/\./g, '').replace(',', '.');
+    } else {
+      normalized = cleaned.replace(/,/g, '');
+    }
+  } else if (lastComma > -1) {
+    normalized = cleaned.replace(',', '.');
+  }
+
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
+  return Number(parsed.toFixed(2));
+}
+
+export function formatBRLInput(val?: number): string {
+  if (val === undefined || !Number.isFinite(val) || val <= 0) return '';
+  return val.toFixed(2).replace('.', ',');
+}

@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS shopping_lists (
   name TEXT NOT NULL,
   store TEXT NOT NULL,
   updated TEXT NOT NULL,
+  budget REAL,
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 
@@ -119,6 +120,8 @@ CREATE TABLE IF NOT EXISTS purchases (
   payment_id INTEGER,
   payment_icon TEXT NOT NULL,
   total REAL NOT NULL,
+  budget REAL,
+  list_name TEXT,
   FOREIGN KEY (payment_id) REFERENCES payment_methods(id) ON DELETE RESTRICT
 );
 
@@ -135,6 +138,32 @@ CREATE TABLE IF NOT EXISTS app_meta (
   value TEXT NOT NULL
 );
 `;
+
+function ensureSchemaColumns(db: Database): void {
+  const listCols = queryAll<{ name: string }>(db, 'PRAGMA table_info(shopping_lists)').map(
+    (c) => String(c.name)
+  );
+  if (listCols.length > 0 && !listCols.includes('budget')) {
+    db.run('ALTER TABLE shopping_lists ADD COLUMN budget REAL;');
+  }
+
+  const purchaseCols = queryAll<{ name: string }>(db, 'PRAGMA table_info(purchases)').map(
+    (c) => String(c.name)
+  );
+  if (purchaseCols.length > 0 && !purchaseCols.includes('budget')) {
+    db.run('ALTER TABLE purchases ADD COLUMN budget REAL;');
+  }
+  if (purchaseCols.length > 0 && !purchaseCols.includes('list_name')) {
+    db.run('ALTER TABLE purchases ADD COLUMN list_name TEXT;');
+  }
+}
+
+function normalizeBudget(budget?: number | null): number | null {
+  if (budget === undefined || budget === null || !Number.isFinite(budget) || budget <= 0) {
+    return null;
+  }
+  return Number(budget.toFixed(2));
+}
 
 function queryAll<T extends Record<string, unknown>>(
   db: Database,
@@ -269,8 +298,8 @@ function seedSnapshotIntoDb(db: Database, snapshot: SnapshotData): void {
     snapshot.lists.forEach((list, listIdx) => {
       execStmt(
         db,
-        'INSERT OR IGNORE INTO shopping_lists (id, name, store, updated, sort_order) VALUES (?, ?, ?, ?, ?)',
-        [list.id, list.name.trim(), list.store.trim(), list.updated, listIdx]
+        'INSERT OR IGNORE INTO shopping_lists (id, name, store, updated, budget, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+        [list.id, list.name.trim(), list.store.trim(), list.updated, normalizeBudget(list.budget), listIdx]
       );
 
       list.items.forEach((item, itemIdx) => {
@@ -307,8 +336,8 @@ function seedSnapshotIntoDb(db: Database, snapshot: SnapshotData): void {
       execStmt(
         db,
         `INSERT OR IGNORE INTO purchases
-         (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total, budget, list_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           pur.id,
           pur.store.trim(),
@@ -318,6 +347,8 @@ function seedSnapshotIntoDb(db: Database, snapshot: SnapshotData): void {
           validPaymentId,
           pur.paymentIcon,
           pur.total,
+          normalizeBudget(pur.budget),
+          pur.listName?.trim() || null,
         ]
       );
 
@@ -384,6 +415,7 @@ export class FeiraFacilDB {
         const bytes = base64ToUint8(savedBase64);
         const db = new SQL.Database(bytes);
         db.run(SCHEMA_SQL);
+        ensureSchemaColumns(db);
         const instance = new FeiraFacilDB(db);
         return instance;
       } catch {
@@ -518,9 +550,10 @@ export class FeiraFacilDB {
       name: string;
       store: string;
       updated: string;
+      budget: number | null;
     }>(
       this.db,
-      'SELECT id, name, store, updated FROM shopping_lists ORDER BY sort_order ASC, rowid DESC'
+      'SELECT id, name, store, updated, budget FROM shopping_lists ORDER BY sort_order ASC, rowid DESC'
     );
 
     const itemRows = queryAll<{
@@ -559,13 +592,20 @@ export class FeiraFacilDB {
       itemsByList.set(listId, arr);
     }
 
-    return listRows.map((l) => ({
-      id: String(l.id),
-      name: String(l.name),
-      store: String(l.store),
-      updated: String(l.updated),
-      items: itemsByList.get(String(l.id)) ?? [],
-    }));
+    return listRows.map((l) => {
+      const budget =
+        l.budget !== null && l.budget !== undefined && Number(l.budget) > 0
+          ? Number(l.budget)
+          : undefined;
+      return {
+        id: String(l.id),
+        name: String(l.name),
+        store: String(l.store),
+        updated: String(l.updated),
+        ...(budget !== undefined ? { budget } : {}),
+        items: itemsByList.get(String(l.id)) ?? [],
+      };
+    });
   }
 
   getAllPurchases(): PurchaseRecord[] {
@@ -578,9 +618,11 @@ export class FeiraFacilDB {
       payment_id: number | null;
       payment_icon: string;
       total: number;
+      budget: number | null;
+      list_name: string | null;
     }>(
       this.db,
-      `SELECT id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total
+      `SELECT id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total, budget, list_name
        FROM purchases
        ORDER BY date_iso DESC, id DESC`
     );
@@ -602,17 +644,26 @@ export class FeiraFacilDB {
       itemsByPurchase.set(pid, arr);
     }
 
-    return purchaseRows.map((p) => ({
-      id: Number(p.id),
-      store: String(p.store),
-      dateISO: String(p.date_iso),
-      date: String(p.date_br),
-      payment: String(p.payment_name),
-      paymentId: p.payment_id !== null && p.payment_id !== undefined ? Number(p.payment_id) : undefined,
-      paymentIcon: String(p.payment_icon),
-      total: Number(p.total),
-      items: itemsByPurchase.get(Number(p.id)) ?? [],
-    }));
+    return purchaseRows.map((p) => {
+      const budget =
+        p.budget !== null && p.budget !== undefined && Number(p.budget) > 0
+          ? Number(p.budget)
+          : undefined;
+      return {
+        id: Number(p.id),
+        store: String(p.store),
+        dateISO: String(p.date_iso),
+        date: String(p.date_br),
+        payment: String(p.payment_name),
+        paymentId:
+          p.payment_id !== null && p.payment_id !== undefined ? Number(p.payment_id) : undefined,
+        paymentIcon: String(p.payment_icon),
+        total: Number(p.total),
+        ...(budget !== undefined ? { budget } : {}),
+        ...(p.list_name ? { listName: String(p.list_name) } : {}),
+        items: itemsByPurchase.get(Number(p.id)) ?? [],
+      };
+    });
   }
 
   /* ==================== CATEGORIES CRUD & CONSISTENCY ==================== */
@@ -989,7 +1040,7 @@ export class FeiraFacilDB {
     return { categoryId: Number(cat.id), unitId: Number(unit.id) };
   }
 
-  addProduct(params: { name: string; brand?: string; category: string; unit: string }): void {
+  addProduct(params: { name: string; brand?: string; category: string; unit: string }): Product {
     const name = params.name.trim();
     if (!name) throw new Error('Informe o nome do produto.');
 
@@ -1000,12 +1051,37 @@ export class FeiraFacilDB {
 
     const nextId =
       (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM products')?.m ?? 0) + 1;
+    const brand = params.brand?.trim() || null;
     execStmt(
       this.db,
       'INSERT INTO products (id, name, brand, category_id, unit_id) VALUES (?, ?, ?, ?, ?)',
-      [nextId, name, params.brand?.trim() || null, categoryId, unitId]
+      [nextId, name, brand, categoryId, unitId]
     );
     this.persist();
+
+    const created = queryOne<{
+      id: number;
+      name: string;
+      brand: string | null;
+      category: string;
+      unit: string;
+    }>(
+      this.db,
+      `SELECT p.id, p.name, p.brand, c.name AS category, u.abbr AS unit
+       FROM products p
+       JOIN categories c ON c.id = p.category_id
+       JOIN units u ON u.id = p.unit_id
+       WHERE p.id = ?`,
+      [nextId]
+    );
+
+    return {
+      id: Number(created?.id ?? nextId),
+      name: created?.name ?? name,
+      ...(created?.brand ? { brand: created.brand } : {}),
+      category: created?.category ?? params.category,
+      unit: created?.unit ?? params.unit,
+    };
   }
 
   updateProduct(
@@ -1070,7 +1146,12 @@ export class FeiraFacilDB {
 
   /* ==================== LISTS & SHOPPING OPERATIONS ==================== */
 
-  createList(name: string, store: string, items: ShoppingListItem[]): string {
+  createList(
+    name: string,
+    store: string,
+    items: ShoppingListItem[],
+    budget?: number
+  ): string {
     const newId = `lista-${Date.now()}`;
     const minOrder =
       queryOne<{ m: number }>(
@@ -1081,12 +1162,13 @@ export class FeiraFacilDB {
     runInTransaction(this.db, () => {
       execStmt(
         this.db,
-        'INSERT INTO shopping_lists (id, name, store, updated, sort_order) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO shopping_lists (id, name, store, updated, budget, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
         [
           newId,
           name.trim() || 'Nova Lista',
           store.trim() || 'Supermercado',
           'Criada agora',
+          normalizeBudget(budget),
           minOrder - 1,
         ]
       );
@@ -1111,24 +1193,37 @@ export class FeiraFacilDB {
     return newId;
   }
 
-  updateListMeta(listId: string, name: string, store: string): void {
+  updateListMeta(listId: string, name: string, store: string, budget?: number): void {
     execStmt(
       this.db,
-      'UPDATE shopping_lists SET name = ?, store = ?, updated = ? WHERE id = ?',
-      [name.trim() || 'Lista de compras', store.trim() || 'Supermercado', 'Atualizada agora', listId]
+      'UPDATE shopping_lists SET name = ?, store = ?, updated = ?, budget = ? WHERE id = ?',
+      [
+        name.trim() || 'Lista de compras',
+        store.trim() || 'Supermercado',
+        'Atualizada agora',
+        normalizeBudget(budget),
+        listId,
+      ]
     );
     this.persist();
   }
 
-  updateList(listId: string, name: string, store: string, items: ShoppingListItem[]): void {
+  updateList(
+    listId: string,
+    name: string,
+    store: string,
+    items: ShoppingListItem[],
+    budget?: number
+  ): void {
     runInTransaction(this.db, () => {
       execStmt(
         this.db,
-        'UPDATE shopping_lists SET name = ?, store = ?, updated = ? WHERE id = ?',
+        'UPDATE shopping_lists SET name = ?, store = ?, updated = ?, budget = ? WHERE id = ?',
         [
           name.trim() || 'Lista de compras',
           store.trim() || 'Supermercado',
           'Atualizada agora',
+          normalizeBudget(budget),
           listId,
         ]
       );
@@ -1153,6 +1248,15 @@ export class FeiraFacilDB {
       this.db,
       'UPDATE shopping_lists SET store = ? WHERE id = ?',
       [store.trim() || 'Supermercado', listId]
+    );
+    this.persist();
+  }
+
+  updateListBudget(listId: string, budget?: number): void {
+    execStmt(
+      this.db,
+      'UPDATE shopping_lists SET budget = ?, updated = ? WHERE id = ?',
+      [normalizeBudget(budget), 'Atualizada agora', listId]
     );
     this.persist();
   }
@@ -1296,6 +1400,8 @@ export class FeiraFacilDB {
     dateISO: string;
     payment: PaymentMethod;
     total: number;
+    budget?: number;
+    listName?: string;
     items: PurchaseRecordItem[];
   }): void {
     const purchaseId = Date.now();
@@ -1306,8 +1412,8 @@ export class FeiraFacilDB {
       execStmt(
         this.db,
         `INSERT INTO purchases
-         (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total, budget, list_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           purchaseId,
           store,
@@ -1317,6 +1423,8 @@ export class FeiraFacilDB {
           params.payment.id,
           params.payment.icon,
           params.total,
+          normalizeBudget(params.budget),
+          params.listName?.trim() || null,
         ]
       );
 
@@ -1439,8 +1547,8 @@ export class FeiraFacilDB {
         payload.data.lists.forEach((l, listIdx) => {
           execStmt(
             exportDb,
-            'INSERT INTO shopping_lists (id, name, store, updated, sort_order) VALUES (?, ?, ?, ?, ?)',
-            [l.id, l.name, l.store, l.updated, listIdx]
+            'INSERT INTO shopping_lists (id, name, store, updated, budget, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+            [l.id, l.name, l.store, l.updated, normalizeBudget(l.budget), listIdx]
           );
           l.items.forEach((item, itemIdx) => {
             execStmt(
@@ -1465,8 +1573,8 @@ export class FeiraFacilDB {
           execStmt(
             exportDb,
             `INSERT INTO purchases
-             (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+             (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total, budget, list_name)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               pur.id,
               pur.store,
@@ -1476,6 +1584,8 @@ export class FeiraFacilDB {
               validPaymentId,
               pur.paymentIcon,
               pur.total,
+              normalizeBudget(pur.budget),
+              pur.listName?.trim() || null,
             ]
           );
           for (const item of pur.items) {
@@ -1559,6 +1669,7 @@ export class FeiraFacilDB {
       const SQL = await getSqlModule();
       const tempDb = new SQL.Database(bytes);
       try {
+        ensureSchemaColumns(tempDb);
         const tempWrapper = new FeiraFacilDB(tempDb);
         const metaRow = queryOne<{ value: string }>(
           tempDb,
@@ -1850,9 +1961,9 @@ export class FeiraFacilDB {
         payload.data.lists.forEach((l, listIdx) => {
           execStmt(
             this.db,
-            `INSERT OR REPLACE INTO shopping_lists (id, name, store, updated, sort_order)
-             VALUES (?, ?, ?, ?, ?)`,
-            [l.id, l.name.trim(), l.store.trim(), l.updated, listIdx]
+            `INSERT OR REPLACE INTO shopping_lists (id, name, store, updated, budget, sort_order)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [l.id, l.name.trim(), l.store.trim(), l.updated, normalizeBudget(l.budget), listIdx]
           );
           execStmt(this.db, 'DELETE FROM shopping_list_items WHERE list_id = ?', [l.id]);
 
@@ -1910,8 +2021,8 @@ export class FeiraFacilDB {
           execStmt(
             this.db,
             `INSERT INTO purchases
-             (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+             (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total, budget, list_name)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
               targetPurId,
               pur.store.trim(),
@@ -1921,6 +2032,8 @@ export class FeiraFacilDB {
               matchedPayment ? Number(matchedPayment.id) : null,
               pur.paymentIcon,
               pur.total,
+              normalizeBudget(pur.budget),
+              pur.listName?.trim() || null,
             ]
           );
 
@@ -1998,5 +2111,31 @@ export class FeiraFacilDB {
 
     this.persist();
     return resolved;
+  }
+
+  resetToSeed(): void {
+    runInTransaction(this.db, () => {
+      this.db.run('DELETE FROM purchase_items;');
+      this.db.run('DELETE FROM purchases;');
+      this.db.run('DELETE FROM shopping_list_items;');
+      this.db.run('DELETE FROM shopping_lists;');
+      this.db.run('DELETE FROM products;');
+      this.db.run('DELETE FROM categories;');
+      this.db.run('DELETE FROM units;');
+      this.db.run('DELETE FROM payment_methods;');
+      this.db.run('DELETE FROM app_meta;');
+    });
+
+    seedSnapshotIntoDb(this.db, {
+      categories: INITIAL_CATEGORIES,
+      units: INITIAL_UNITS,
+      payments: INITIAL_PAYMENTS,
+      products: INITIAL_PRODUCTS,
+      lists: INITIAL_LISTS,
+      purchases: INITIAL_PURCHASES,
+      activeListId: INITIAL_LISTS[0].id,
+    });
+
+    this.persist();
   }
 }

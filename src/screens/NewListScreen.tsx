@@ -5,7 +5,7 @@ import { ConfirmConsistencyModal } from '../components/ConfirmConsistencyModal';
 import { SuccessModal } from '../components/SuccessModal';
 import { useApp } from '../context/AppContext';
 import type { DeleteCheckResult, ShoppingListItem } from '../types';
-import { formatQty } from '../utils/format';
+import { formatBRLInput, formatQty, parseBRLInput } from '../utils/format';
 
 export const NewListScreen: React.FC = () => {
   const {
@@ -24,6 +24,7 @@ export const NewListScreen: React.FC = () => {
 
   const [name, setName] = useState(editingList?.name ?? 'Compra da Semana');
   const [store, setStore] = useState(editingList?.store ?? 'Atacadão Central');
+  const [budgetInput, setBudgetInput] = useState(() => formatBRLInput(editingList?.budget));
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('Todas');
   const [selectedMap, setSelectedMap] = useState<Record<number, number>>(() => {
@@ -48,6 +49,7 @@ export const NewListScreen: React.FC = () => {
     if (editingList) {
       setName(editingList.name);
       setStore(editingList.store);
+      setBudgetInput(formatBRLInput(editingList.budget));
       const map: Record<number, number> = {};
       editingList.items.forEach((item) => {
         map[item.id] = item.qty;
@@ -56,6 +58,7 @@ export const NewListScreen: React.FC = () => {
     } else {
       setName('Compra da Semana');
       setStore('Atacadão Central');
+      setBudgetInput('');
       const initial: Record<number, number> = {};
       products.slice(0, 3).forEach((p) => {
         initial[p.id] = p.id === 1 ? 2 : p.id === 2 ? 3 : 1;
@@ -132,19 +135,21 @@ export const NewListScreen: React.FC = () => {
         };
       });
 
+    const parsedBudget = parseBRLInput(budgetInput);
+
     if (editingList) {
-      updateList(editingList.id, finalName, finalStore, items);
+      updateList(editingList.id, finalName, finalStore, items, parsedBudget);
       setSavedSummary(
         `${finalName} (${finalStore}) atualizada com ${items.length} ${
           items.length === 1 ? 'produto' : 'produtos'
-        }.`
+        }${parsedBudget ? ` · meta de R$ ${parsedBudget.toFixed(2).replace('.', ',')}` : ''}.`
       );
     } else {
-      createList(finalName, finalStore, items);
+      createList(finalName, finalStore, items, parsedBudget);
       setSavedSummary(
         `${finalName} (${finalStore}) salva com ${items.length} ${
           items.length === 1 ? 'produto' : 'produtos'
-        }.`
+        }${parsedBudget ? ` · meta de R$ ${parsedBudget.toFixed(2).replace('.', ',')}` : ''}.`
       );
     }
     setModalOpen(true);
@@ -210,7 +215,7 @@ export const NewListScreen: React.FC = () => {
             Dados da lista
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
             <label className="flex flex-col gap-gutter-xs">
               <span className="font-label text-label-md text-light-on-surface">
                 Nome da lista
@@ -240,6 +245,26 @@ export const NewListScreen: React.FC = () => {
                   onChange={(e) => setStore(e.target.value)}
                   placeholder="Nome do supermercado"
                   className="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant pl-11 pr-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
+                />
+              </div>
+            </label>
+
+            <label className="flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-md text-light-on-surface">
+                Orçamento previsto{' '}
+                <span className="font-normal text-light-on-surface-variant">(opcional)</span>
+              </span>
+              <div className="relative flex items-center">
+                <span className="font-mono text-mono-sm text-light-on-surface-variant absolute left-gutter-lg pointer-events-none">
+                  R$
+                </span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={budgetInput}
+                  onChange={(e) => setBudgetInput(e.target.value)}
+                  placeholder="0,00"
+                  className="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant pl-11 pr-gutter-lg py-gutter-md font-mono text-mono-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
                 />
               </div>
             </label>

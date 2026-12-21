@@ -68,6 +68,7 @@ export interface ShoppingList {
   name: string;
   store: string;
   updated: string;
+  budget?: number;
   items: ShoppingListItem[];
 }
 
@@ -85,6 +86,8 @@ export interface PurchaseRecord {
   paymentId?: number;
   paymentIcon: string;
   total: number;
+  budget?: number;
+  listName?: string;
   items: PurchaseRecordItem[];
 }
 

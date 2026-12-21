@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
 import { AppShell } from '../components/AppShell';
 import { useApp } from '../context/AppContext';
+import { formatBRL } from '../utils/format';
 
 export const ListsScreen: React.FC = () => {
   const {
@@ -126,6 +127,50 @@ export const ListsScreen: React.FC = () => {
                       </span>
                     </span>
                   </header>
+
+                  {list.budget && list.budget > 0 && (() => {
+                    const spent = list.items
+                      .filter((i) => i.checked)
+                      .reduce((acc, i) => acc + i.qty * i.price, 0);
+                    const remaining = list.budget - spent;
+                    const ratio = Math.min(100, Math.round((spent / list.budget) * 100));
+                    const isOver = remaining < 0;
+                    const isNear = !isOver && ratio >= 85;
+                    return (
+                      <div className="rounded-lg bg-light-surface-container-low px-gutter-md py-gutter-sm flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-gutter-sm text-label-sm">
+                          <span className="font-label text-light-on-surface-variant">
+                            Meta: <span className="font-mono text-light-on-surface tabular-nums">{formatBRL(list.budget)}</span>
+                          </span>
+                          <span
+                            className={`font-mono tabular-nums font-semibold ${
+                              isOver
+                                ? 'text-light-error'
+                                : isNear
+                                  ? 'text-warning'
+                                  : 'text-light-primary'
+                            }`}
+                          >
+                            {isOver
+                              ? `Excedido ${formatBRL(Math.abs(remaining))}`
+                              : `Disp. ${formatBRL(remaining)}`}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-surface-enter ${
+                              isOver
+                                ? 'bg-light-error'
+                                : isNear
+                                  ? 'bg-warning'
+                                  : 'bg-light-primary'
+                            }`}
+                            style={{ width: `${ratio}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <footer className="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant/40">
                     <button

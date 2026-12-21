@@ -124,6 +124,7 @@ export const BackupRestoreScreen: React.FC = () => {
     parseBackupFile,
     restoreBackup,
     clearDatabase,
+    resetToSeed,
   } = useApp();
 
   const [view, setView] = useState<'hub' | 'export' | 'restore' | 'clear'>('hub');
@@ -153,6 +154,9 @@ export const BackupRestoreScreen: React.FC = () => {
   // Clear state
   const [clearSections, setClearSections] = useState<BackupSectionKey[]>([]);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+
+  // Reset to seed examples state
+  const [confirmSeedOpen, setConfirmSeedOpen] = useState(false);
 
   // Feedback modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -311,13 +315,34 @@ export const BackupRestoreScreen: React.FC = () => {
     }
   };
 
+  const handleConfirmResetToSeed = () => {
+    setConfirmSeedOpen(false);
+    setErrorMsg(null);
+    try {
+      resetToSeed();
+      setClearSections([]);
+      setLoadedFileInfo(null);
+      setRestoreSections([]);
+      setModalTitle('Base de exemplos carregada');
+      setModalSummary(
+        'As categorias, produtos, listas com orçamento e o histórico comparativo de exemplo foram restaurados.'
+      );
+      setModalOpen(true);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Erro ao carregar base de exemplos.'
+      );
+    }
+  };
+
   const openView = (nextView: 'hub' | 'export' | 'restore' | 'clear') => {
     setErrorMsg(null);
     setView(nextView);
   };
 
   const securityCards: Array<{
-    view: 'export' | 'restore' | 'clear';
+    key: string;
+    onClick: () => void;
     title: string;
     subtitle: string;
     icon: string;
@@ -325,20 +350,33 @@ export const BackupRestoreScreen: React.FC = () => {
     destructive?: boolean;
   }> = [
     {
-      view: 'export',
+      key: 'export',
+      onClick: () => openView('export'),
       title: 'Exportar backup',
       subtitle: 'Salve listas, produtos, histórico e cadastros em JSON ou SQLite',
       icon: 'download',
       badge: `${totalRecords} reg.`,
     },
     {
-      view: 'restore',
+      key: 'restore',
+      onClick: () => openView('restore'),
       title: 'Restaurar backup',
       subtitle: 'Importe um arquivo JSON ou SQLite para mesclar ou substituir dados',
       icon: 'upload_file',
     },
     {
-      view: 'clear',
+      key: 'seed',
+      onClick: () => {
+        setErrorMsg(null);
+        setConfirmSeedOpen(true);
+      },
+      title: 'Carregar base de exemplos',
+      subtitle: 'Substitui os dados atuais pelos exemplos atualizados com orçamentos e histórico',
+      icon: 'database',
+    },
+    {
+      key: 'clear',
+      onClick: () => openView('clear'),
       title: 'Limpar base',
       subtitle: 'Apague grupos selecionados ou zere toda a base local',
       icon: 'delete',
@@ -404,9 +442,9 @@ export const BackupRestoreScreen: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
             {securityCards.map((card) => (
               <button
-                key={card.view}
+                key={card.key}
                 type="button"
-                onClick={() => openView(card.view)}
+                onClick={card.onClick}
                 className="w-full bg-light-surface-container-lowest text-light-on-surface rounded-xl p-gutter-xl shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] hover:bg-light-surface-container-low transition-colors duration-state-change flex items-center justify-between gap-gutter-md text-left cursor-pointer"
               >
                 <div className="flex items-center gap-gutter-lg min-w-0">
@@ -906,6 +944,16 @@ export const BackupRestoreScreen: React.FC = () => {
         })}
         onConfirm={handleConfirmClear}
         onCancel={() => setConfirmClearOpen(false)}
+      />
+
+      <ConfirmConsistencyModal
+        open={confirmSeedOpen}
+        title="Carregar base de exemplos?"
+        message="Todos os registros atuais neste dispositivo serão substituídos pelos exemplos atualizados (categorias, produtos, listas com metas de orçamento e histórico Previsto × Realizado). Recomendamos exportar um backup antes."
+        mode="confirm"
+        confirmLabel="Carregar exemplos"
+        onConfirm={handleConfirmResetToSeed}
+        onCancel={() => setConfirmSeedOpen(false)}
       />
 
       <SuccessModal
