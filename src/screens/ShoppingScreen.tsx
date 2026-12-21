@@ -220,7 +220,9 @@ export const ShoppingScreen: React.FC = () => {
       })
       .map(([category, groupItemsList]) => ({
         category,
-        items: groupItemsList,
+        items: [...groupItemsList].sort((a, b) =>
+          a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' })
+        ),
         subtotal: groupItemsList.reduce((acc, item) => acc + item.qty * item.price, 0),
       }));
   };
@@ -452,6 +454,7 @@ export const ShoppingScreen: React.FC = () => {
             </h3>
             <p className="font-body text-label-md font-normal text-light-on-surface-variant truncate">
               {formatQty(item.qty)} {item.unit}
+              {hasPrice ? ` × ${formatBRL(item.price)}` : ''}
             </p>
           </div>
         </div>
@@ -474,11 +477,6 @@ export const ShoppingScreen: React.FC = () => {
           >
             {hasPrice ? formatBRL(subtotal) : '+ Valor'}
           </span>
-          {hasPrice && (
-            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
-              {formatQty(item.qty)} × {formatBRL(item.price)}
-            </span>
-          )}
         </button>
       </article>
     );
@@ -505,10 +503,10 @@ export const ShoppingScreen: React.FC = () => {
             </span>
           </button>
           <div onClick={() => openKeypad(item)} className="min-w-0 flex-1 cursor-pointer py-0.5">
-            <h3 className="font-body text-title-md text-light-on-surface truncate leading-snug">
+            <h3 className="font-body text-title-md text-light-on-surface-variant line-through decoration-light-outline/80 truncate leading-snug">
               {item.name}
             </h3>
-            <p className="font-body text-label-md font-normal text-light-on-surface-variant truncate">
+            <p className="font-body text-label-md font-normal text-light-on-surface-variant/85 truncate">
               {formatQty(item.qty)} {item.unit} × {formatBRL(item.price)}
             </p>
           </div>
