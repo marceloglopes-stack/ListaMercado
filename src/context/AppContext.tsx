@@ -154,8 +154,6 @@ interface AppContextValue {
     selectedSections: BackupSectionKey[],
     mode: 'merge' | 'replace'
   ) => void;
-  clearDatabase: (sectionsToClear: BackupSectionKey[]) => BackupSectionKey[];
-  resetToSeed: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -484,27 +482,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     syncFromDb();
   };
 
-  const clearDatabase = (sectionsToClear: BackupSectionKey[]): BackupSectionKey[] => {
-    const cleared = requireDb().clearDatabase(sectionsToClear);
-    setEditingList(null);
-    setEditingProduct(null);
-    setEditingCategory(null);
-    setEditingUnit(null);
-    setEditingPayment(null);
-    syncFromDb();
-    return cleared;
-  };
-
-  const resetToSeed = () => {
-    requireDb().resetToSeed();
-    setEditingList(null);
-    setEditingProduct(null);
-    setEditingCategory(null);
-    setEditingUnit(null);
-    setEditingPayment(null);
-    syncFromDb();
-  };
-
   if (dbError) {
     return (
       <div className="min-h-screen bg-light-surface text-light-on-surface flex items-center justify-center p-6">
@@ -598,8 +575,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         exportBackupSQLite,
         parseBackupFile,
         restoreBackup,
-        clearDatabase,
-        resetToSeed,
       }}
     >
       {children}

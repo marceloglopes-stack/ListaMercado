@@ -14,9 +14,18 @@ function normalizeBase(raw?: string): string {
 
 export default defineConfig(() => {
   const basePath = normalizeBase(process.env.VITE_BASE_PATH);
+  const pkg = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf-8')
+  ) as {version?: string};
+  const appVersion = pkg.version ?? '1.0.0';
+  const buildDate = new Date().toISOString().slice(0, 10);
 
   return {
     base: basePath,
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+      __APP_BUILD_DATE__: JSON.stringify(buildDate),
+    },
     build: {
       outDir: 'dist',
       emptyOutDir: true,
