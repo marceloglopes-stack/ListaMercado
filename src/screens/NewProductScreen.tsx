@@ -19,10 +19,10 @@ export const NewProductScreen: React.FC = () => {
   const [name, setName] = useState(editingProduct?.name ?? '');
   const [brand, setBrand] = useState(editingProduct?.brand ?? '');
   const [selectedCat, setSelectedCat] = useState(
-    editingProduct?.category ?? categories[0]?.name ?? 'Mercearia'
+    editingProduct?.category ?? categories[0]?.name ?? ''
   );
   const [selectedUnit, setSelectedUnit] = useState(
-    editingProduct?.unit ?? units[0]?.abbr ?? 'un'
+    editingProduct?.unit ?? units[0]?.abbr ?? ''
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -31,8 +31,8 @@ export const NewProductScreen: React.FC = () => {
   useEffect(() => {
     setName(editingProduct?.name ?? '');
     setBrand(editingProduct?.brand ?? '');
-    setSelectedCat(editingProduct?.category ?? categories[0]?.name ?? 'Mercearia');
-    setSelectedUnit(editingProduct?.unit ?? units[0]?.abbr ?? 'un');
+    setSelectedCat(editingProduct?.category ?? categories[0]?.name ?? '');
+    setSelectedUnit(editingProduct?.unit ?? units[0]?.abbr ?? '');
     setErrorMsg(null);
   }, [editingProduct, categories, units]);
 
@@ -40,6 +40,14 @@ export const NewProductScreen: React.FC = () => {
     const finalName = name.trim();
     if (!finalName) {
       setErrorMsg('Informe o nome do produto.');
+      return;
+    }
+    if (!selectedCat) {
+      setErrorMsg('Cadastre e selecione uma categoria antes de salvar o produto.');
+      return;
+    }
+    if (!selectedUnit) {
+      setErrorMsg('Cadastre e selecione uma unidade de medida antes de salvar o produto.');
       return;
     }
 
@@ -137,26 +145,42 @@ export const NewProductScreen: React.FC = () => {
           <h2 id="cat-heading" className="font-headline text-title-lg text-light-on-surface">
             Categoria
           </h2>
-          <div className="flex flex-wrap items-center gap-gutter-sm">
-            {categories.map((cat) => {
-              const active = selectedCat === cat.name;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedCat(cat.name)}
-                  className={`px-gutter-lg py-gutter-sm min-h-[40px] rounded-full font-label text-label-md transition-colors whitespace-nowrap cursor-pointer ${
-                    active
-                      ? 'bg-light-primary text-light-on-primary'
-                      : 'bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container'
-                  }`}
-                >
-                  {cat.name}
-                </button>
-              );
-            })}
-          </div>
+          {categories.length === 0 ? (
+            <div className="bg-light-surface-container-lowest rounded-xl p-gutter-lg border border-light-outline-variant/60 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Nenhuma categoria cadastrada ainda.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('categories')}
+                className="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm min-h-[40px] rounded-full bg-light-surface-variant text-light-primary font-label text-label-md shrink-0 cursor-pointer"
+              >
+                <AppIcon name="add" size={16} />
+                <span>Cadastrar categoria</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              {categories.map((cat) => {
+                const active = selectedCat === cat.name;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedCat(cat.name)}
+                    className={`px-gutter-lg py-gutter-sm min-h-[40px] rounded-full font-label text-label-md transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? 'bg-light-primary text-light-on-primary'
+                        : 'bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container'
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Unit Selection */}
@@ -164,29 +188,45 @@ export const NewProductScreen: React.FC = () => {
           <h2 id="unit-heading" className="font-headline text-title-lg text-light-on-surface">
             Unidade de medida padrão
           </h2>
-          <div className="grid grid-cols-4 md:grid-cols-8 gap-gutter-sm">
-            {units.map((u) => {
-              const active = selectedUnit === u.abbr;
-              return (
-                <button
-                  key={u.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedUnit(u.abbr)}
-                  className={`py-gutter-md px-gutter-xs rounded-xl flex flex-col items-center gap-gutter-xs transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-light-primary text-light-on-primary'
-                      : 'bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low'
-                  }`}
-                >
-                  <span className="font-mono text-mono-md">{u.abbr}</span>
-                  <span className="font-label text-label-md truncate max-w-full px-1">
-                    {u.name}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {units.length === 0 ? (
+            <div className="bg-light-surface-container-lowest rounded-xl p-gutter-lg border border-light-outline-variant/60 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Nenhuma unidade cadastrada ainda.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('units')}
+                className="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm min-h-[40px] rounded-full bg-light-surface-variant text-light-primary font-label text-label-md shrink-0 cursor-pointer"
+              >
+                <AppIcon name="add" size={16} />
+                <span>Cadastrar unidade</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-4 md:grid-cols-8 gap-gutter-sm">
+              {units.map((u) => {
+                const active = selectedUnit === u.abbr;
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedUnit(u.abbr)}
+                    className={`py-gutter-md px-gutter-xs rounded-xl flex flex-col items-center gap-gutter-xs transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-light-primary text-light-on-primary'
+                        : 'bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low'
+                    }`}
+                  >
+                    <span className="font-mono text-mono-md">{u.abbr}</span>
+                    <span className="font-label text-label-md truncate max-w-full px-1">
+                      {u.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
 

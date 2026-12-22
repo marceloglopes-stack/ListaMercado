@@ -62,6 +62,29 @@ export const PaymentsScreen: React.FC = () => {
 
       {/* Main List */}
       <main className="flex-1 px-page-margin md:px-6 pt-gutter-xl pb-gutter-2xl">
+        {payments.length === 0 ? (
+          <div className="bg-light-surface-container-lowest rounded-xl p-gutter-2xl text-center shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col items-center gap-gutter-md">
+            <span className="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center">
+              <AppIcon name="payments" size={24} />
+            </span>
+            <div className="flex flex-col gap-gutter-xs">
+              <p className="font-headline text-title-md text-light-on-surface">
+                Nenhuma forma de pagamento cadastrada
+              </p>
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Cadastre Pix, cartão ou dinheiro para registrar suas compras no caixa.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={startNewPayment}
+              className="inline-flex items-center gap-gutter-xs bg-light-primary text-light-on-primary px-gutter-xl py-gutter-sm min-h-[44px] rounded-full font-label text-label-lg hover:bg-light-primary-container transition-colors cursor-pointer"
+            >
+              <AppIcon name="add" size={18} />
+              <span>Nova forma de pagamento</span>
+            </button>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
           {payments.map((m) => (
             <article
@@ -102,6 +125,7 @@ export const PaymentsScreen: React.FC = () => {
             </article>
           ))}
         </div>
+        )}
       </main>
 
       <ConfirmConsistencyModal

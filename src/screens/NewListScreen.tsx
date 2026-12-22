@@ -22,8 +22,12 @@ export const NewListScreen: React.FC = () => {
 
   const isEditing = Boolean(editingList);
 
-  const [name, setName] = useState(editingList?.name ?? 'Compra da Semana');
-  const [store, setStore] = useState(editingList?.store ?? 'Atacadão Central');
+  const [name, setName] = useState(
+    editingList?.name ?? (products.length > 0 ? 'Compra da Semana' : '')
+  );
+  const [store, setStore] = useState(
+    editingList?.store ?? (products.length > 0 ? 'Atacadão Central' : '')
+  );
   const [budgetInput, setBudgetInput] = useState(() => formatBRLInput(editingList?.budget));
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('Todas');
@@ -56,8 +60,8 @@ export const NewListScreen: React.FC = () => {
       });
       setSelectedMap(map);
     } else {
-      setName('Compra da Semana');
-      setStore('Atacadão Central');
+      setName(products.length > 0 ? 'Compra da Semana' : '');
+      setStore(products.length > 0 ? 'Atacadão Central' : '');
       setBudgetInput('');
       const initial: Record<number, number> = {};
       products.slice(0, 3).forEach((p) => {
@@ -67,7 +71,7 @@ export const NewListScreen: React.FC = () => {
     }
     setSearchQuery('');
     setActiveCategory('Todas');
-  }, [editingList]);
+  }, [editingList, products.length]);
 
   const unitStepByAbbr = useMemo(() => {
     const map = new Map<string, number>();
@@ -325,7 +329,21 @@ export const NewListScreen: React.FC = () => {
           </div>
 
           {/* Catalog Product Cards */}
-          {filteredProducts.length === 0 ? (
+          {products.length === 0 ? (
+            <div className="bg-light-surface-container-lowest rounded-xl p-gutter-2xl text-center shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col items-center gap-gutter-md">
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Você ainda não tem produtos cadastrados. Salve a lista mesmo assim ou cadastre seus produtos primeiro.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('products')}
+                className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm min-h-[40px] rounded-full bg-light-surface-variant text-light-primary font-label text-label-md cursor-pointer"
+              >
+                <AppIcon name="add" size={16} />
+                <span>Cadastrar produtos</span>
+              </button>
+            </div>
+          ) : filteredProducts.length === 0 ? (
             <div className="bg-light-surface-container-lowest rounded-xl p-gutter-2xl text-center shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)]">
               <p className="font-body text-body-md text-light-on-surface-variant">
                 Nenhum produto encontrado nesta seleção.

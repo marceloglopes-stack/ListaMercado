@@ -25,8 +25,20 @@ import type {
 } from '../types';
 import { formatISOToBR } from '../utils/format';
 
-export const SQLITE_STORAGE_KEY = 'feirafacil_sqlite_v1';
+export const DEMO_STORAGE_KEY = 'feirafacil_sqlite_v1';
+export const SQLITE_STORAGE_KEY = DEMO_STORAGE_KEY;
+export const INSTALLED_STORAGE_KEY = 'mercado_em_dia_installed_sqlite_v1';
 const LEGACY_STORAGE_KEY = 'feirafacil_state_v1';
+
+export function isStandaloneMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: minimal-ui)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
 
 let sqlModulePromise: Promise<SqlJsStatic> | null = null;
 
@@ -422,15 +434,21 @@ function tryLoadLegacySnapshot(): SnapshotData | null {
 
 export class FeiraFacilDB {
   private db: Database;
+  private readonly storageKey: string;
+  private readonly installedMode: boolean;
 
-  private constructor(db: Database) {
+  private constructor(db: Database, storageKey: string, installedMode: boolean) {
     this.db = db;
+    this.storageKey = storageKey;
+    this.installedMode = installedMode;
     this.db.run('PRAGMA foreign_keys = ON;');
   }
 
-  static async create(): Promise<FeiraFacilDB> {
+  static async create(options?: { isInstalled?: boolean }): Promise<FeiraFacilDB> {
     const SQL = await getSqlModule();
-    const savedBase64 = localStorage.getItem(SQLITE_STORAGE_KEY);
+    const isInstalled = options?.isInstalled ?? isStandaloneMode();
+    const storageKey = isInstalled ? INSTALLED_STORAGE_KEY : DEMO_STORAGE_KEY;
+    const savedBase64 = localStorage.getItem(storageKey);
 
     if (savedBase64) {
       try {
@@ -438,7 +456,7 @@ export class FeiraFacilDB {
         const db = new SQL.Database(bytes);
         db.run(SCHEMA_SQL);
         ensureSchemaColumns(db);
-        const instance = new FeiraFacilDB(db);
+        const instance = new FeiraFacilDB(db, storageKey, isInstalled);
         return instance;
       } catch {
         // Fall through to fresh initialization if stored binary is corrupted
@@ -448,36 +466,56 @@ export class FeiraFacilDB {
     const db = new SQL.Database();
     db.run(SCHEMA_SQL);
 
-    const legacy = tryLoadLegacySnapshot();
-    const initialSnapshot: SnapshotData = legacy ?? {
-      categories: INITIAL_CATEGORIES,
-      units: INITIAL_UNITS,
-      payments: INITIAL_PAYMENTS,
-      products: INITIAL_PRODUCTS,
-      lists: INITIAL_LISTS,
-      purchases: INITIAL_PURCHASES,
-      activeListId: INITIAL_LISTS[0].id,
-    };
+    if (isInstalled) {
+      // Fresh clean database for installed app (never seed demo examples)
+      execStmt(
+        db,
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('activeListId', '')"
+      );
+      execStmt(
+        db,
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('db_mode', 'installed')"
+      );
+    } else {
+      const legacy = tryLoadLegacySnapshot();
+      const initialSnapshot: SnapshotData = legacy ?? {
+        categories: INITIAL_CATEGORIES,
+        units: INITIAL_UNITS,
+        payments: INITIAL_PAYMENTS,
+        products: INITIAL_PRODUCTS,
+        lists: INITIAL_LISTS,
+        purchases: INITIAL_PURCHASES,
+        activeListId: INITIAL_LISTS[0].id,
+      };
 
-    seedSnapshotIntoDb(db, initialSnapshot);
+      seedSnapshotIntoDb(db, initialSnapshot);
+      execStmt(
+        db,
+        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('db_mode', 'demo')"
+      );
+    }
 
-    const instance = new FeiraFacilDB(db);
+    const instance = new FeiraFacilDB(db, storageKey, isInstalled);
     instance.persist();
     return instance;
+  }
+
+  getDbMode(): 'demo' | 'installed' {
+    return this.installedMode ? 'installed' : 'demo';
   }
 
   persist(): void {
     try {
       const data = this.db.export();
       const b64 = uint8ToBase64(data);
-      localStorage.setItem(SQLITE_STORAGE_KEY, b64);
+      localStorage.setItem(this.storageKey, b64);
     } catch {
       // Ignore storage quota errors
     }
   }
 
   getStorageStats(): { sizeKB: number } {
-    const raw = localStorage.getItem(SQLITE_STORAGE_KEY) || '';
+    const raw = localStorage.getItem(this.storageKey) || '';
     const bytes = Math.floor((raw.length * 3) / 4);
     return { sizeKB: Math.max(1, Math.round(bytes / 1024)) };
   }
@@ -1740,7 +1778,7 @@ export class FeiraFacilDB {
       const tempDb = new SQL.Database(bytes);
       try {
         ensureSchemaColumns(tempDb);
-        const tempWrapper = new FeiraFacilDB(tempDb);
+        const tempWrapper = new FeiraFacilDB(tempDb, this.storageKey, this.installedMode);
         const metaRow = queryOne<{ value: string }>(
           tempDb,
           "SELECT value FROM app_meta WHERE key = 'backup_sections'"

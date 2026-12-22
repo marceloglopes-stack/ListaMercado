@@ -21,7 +21,7 @@ export const CheckoutScreen: React.FC = () => {
 
   const [itemsExpanded, setItemsExpanded] = useState(false);
   const [dateISO, setDateISO] = useState(todayISO);
-  const [storeName, setStoreName] = useState(activeList?.store || 'Atacadão Central');
+  const [storeName, setStoreName] = useState(activeList?.store || '');
   const [editingBudget, setEditingBudget] = useState(false);
   const [budgetInput, setBudgetInput] = useState(() => formatBRLInput(activeList?.budget));
   const [selectedPaymentId, setSelectedPaymentId] = useState<number>(
@@ -376,50 +376,66 @@ export const CheckoutScreen: React.FC = () => {
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-            {payments.map((method) => {
-              const active = selectedPayment?.id === method.id;
-              return (
-                <button
-                  key={method.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedPaymentId(method.id)}
-                  className={`w-full bg-light-surface-container-lowest rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md transition-colors duration-state-change text-left cursor-pointer ${
-                    active
-                      ? 'border-2 border-light-primary shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)]'
-                      : 'border border-light-outline-variant hover:bg-light-surface-container-low'
-                  }`}
-                >
-                  <div className="flex items-center gap-gutter-md min-w-0">
-                    <span
-                      className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                        active
-                          ? 'bg-light-primary text-light-on-primary'
-                          : 'bg-light-surface-container text-light-on-surface-variant'
-                      }`}
-                    >
-                      <AppIcon name={method.icon} size={20} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="font-body text-title-md text-light-on-surface truncate">
-                        {method.name}
-                      </div>
-                      <div className="font-body text-body-md text-light-on-surface-variant truncate">
-                        {method.detail}
+          {payments.length === 0 ? (
+            <div className="bg-light-surface-container-lowest rounded-xl p-gutter-xl border border-light-outline-variant/60 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Cadastre uma forma de pagamento para finalizar esta compra.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('payments')}
+                className="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm min-h-[40px] rounded-full bg-light-surface-variant text-light-primary font-label text-label-md shrink-0 cursor-pointer"
+              >
+                <AppIcon name="add" size={16} />
+                <span>Cadastrar pagamento</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              {payments.map((method) => {
+                const active = selectedPayment?.id === method.id;
+                return (
+                  <button
+                    key={method.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSelectedPaymentId(method.id)}
+                    className={`w-full bg-light-surface-container-lowest rounded-xl p-gutter-lg flex items-center justify-between gap-gutter-md transition-colors duration-state-change text-left cursor-pointer ${
+                      active
+                        ? 'border-2 border-light-primary shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)]'
+                        : 'border border-light-outline-variant hover:bg-light-surface-container-low'
+                    }`}
+                  >
+                    <div className="flex items-center gap-gutter-md min-w-0">
+                      <span
+                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                          active
+                            ? 'bg-light-primary text-light-on-primary'
+                            : 'bg-light-surface-container text-light-on-surface-variant'
+                        }`}
+                      >
+                        <AppIcon name={method.icon} size={20} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="font-body text-title-md text-light-on-surface truncate">
+                          {method.name}
+                        </div>
+                        <div className="font-body text-body-md text-light-on-surface-variant truncate">
+                          {method.detail}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <AppIcon
-                    name={active ? 'check_circle' : 'radio_button_unchecked'}
-                    size={22}
-                    filled={active}
-                    className={active ? 'text-light-primary' : 'text-light-outline-variant'}
-                  />
-                </button>
-              );
-            })}
-          </div>
+                    <AppIcon
+                      name={active ? 'check_circle' : 'radio_button_unchecked'}
+                      size={22}
+                      filled={active}
+                      className={active ? 'text-light-primary' : 'text-light-outline-variant'}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
 
@@ -428,8 +444,9 @@ export const CheckoutScreen: React.FC = () => {
         <div className="max-w-[430px] md:max-w-5xl mx-auto px-page-margin md:px-6 py-gutter-lg flex justify-end">
           <button
             type="button"
+            disabled={!activeList || !selectedPayment}
             onClick={handleRegister}
-            className="w-full md:w-auto md:min-w-[300px] min-h-[52px] inline-flex items-center justify-center gap-gutter-sm bg-light-primary text-light-on-primary px-gutter-2xl py-gutter-lg rounded-full shadow-sm hover:bg-light-primary-container active:scale-[0.98] transition-all duration-state-change cursor-pointer"
+            className="w-full md:w-auto md:min-w-[300px] min-h-[52px] inline-flex items-center justify-center gap-gutter-sm bg-light-primary text-light-on-primary px-gutter-2xl py-gutter-lg rounded-full shadow-sm hover:bg-light-primary-container active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-state-change cursor-pointer"
           >
             <AppIcon name="check" size={20} />
             <span className="font-label text-label-lg whitespace-nowrap">

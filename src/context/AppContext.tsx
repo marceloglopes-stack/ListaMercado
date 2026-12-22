@@ -213,8 +213,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             : 'Não foi possível inicializar a base de dados SQLite.'
         );
       });
+
+    const mediaQuery = window.matchMedia('(display-mode: standalone)');
+    const handleDisplayModeChange = (e: MediaQueryListEvent) => {
+      if (!e.matches) return;
+      FeiraFacilDB.create({ isInstalled: true })
+        .then((installedInstance) => {
+          if (cancelled) return;
+          dbRef.current = installedInstance;
+          setEditingList(null);
+          setEditingProduct(null);
+          setEditingCategory(null);
+          setEditingUnit(null);
+          setEditingPayment(null);
+          setRoute('lists');
+          syncFromDb();
+          setDbReady(true);
+        })
+        .catch(() => {
+          // Keep current state if re-init fails
+        });
+    };
+    mediaQuery.addEventListener?.('change', handleDisplayModeChange);
+
     return () => {
       cancelled = true;
+      mediaQuery.removeEventListener?.('change', handleDisplayModeChange);
     };
   }, [syncFromDb]);
 

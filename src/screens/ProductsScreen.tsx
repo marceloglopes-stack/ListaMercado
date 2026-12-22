@@ -122,7 +122,29 @@ export const ProductsScreen: React.FC = () => {
 
       {/* Main List */}
       <main className="flex-1 px-page-margin md:px-6 pt-gutter-xl pb-gutter-2xl">
-        {filteredProducts.length === 0 ? (
+        {products.length === 0 ? (
+          <div className="bg-light-surface-container-lowest rounded-xl p-gutter-2xl text-center shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)] flex flex-col items-center gap-gutter-md">
+            <span className="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center">
+              <AppIcon name="inventory_2" size={24} />
+            </span>
+            <div className="flex flex-col gap-gutter-xs">
+              <p className="font-headline text-title-md text-light-on-surface">
+                Nenhum produto cadastrado
+              </p>
+              <p className="font-body text-body-md text-light-on-surface-variant">
+                Comece cadastrando seus produtos favoritos para montar suas listas de compras.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={startNewProduct}
+              className="inline-flex items-center gap-gutter-xs bg-light-primary text-light-on-primary px-gutter-xl py-gutter-sm min-h-[44px] rounded-full font-label text-label-lg hover:bg-light-primary-container transition-colors cursor-pointer"
+            >
+              <AppIcon name="add" size={18} />
+              <span>Novo produto</span>
+            </button>
+          </div>
+        ) : filteredProducts.length === 0 ? (
           <div className="bg-light-surface-container-lowest rounded-xl p-gutter-2xl text-center shadow-[0_4px_16px_-4px_rgba(27,28,26,0.06)]">
             <p className="font-body text-body-md text-light-on-surface-variant">
               Nenhum produto encontrado nesta seleção.
