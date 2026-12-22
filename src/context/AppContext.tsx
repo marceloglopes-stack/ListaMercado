@@ -8,8 +8,14 @@ import React, {
   useState,
 } from 'react';
 import { AppIcon } from '../components/AppIcon';
-import { FeiraFacilDB } from '../db/sqlite';
+import {
+  DatabaseLoadError,
+  FeiraFacilDB,
+  base64ToUint8,
+  isStandaloneMode,
+} from '../db/sqlite';
 import type {
+  AutoBackupSnapshot,
   BackupPayload,
   BackupSectionKey,
   Category,
@@ -25,6 +31,14 @@ import type {
   UnitCountingMode,
   UnitOfMeasure,
 } from '../types';
+import {
+  deleteAutoBackupSnapshot,
+  formatSnapshotDateTime,
+  getAutoBackupStorageKB,
+  isAutoBackupEnabled as readAutoBackupEnabled,
+  loadAutoBackupSnapshots,
+  setAutoBackupEnabled as writeAutoBackupEnabled,
+} from '../utils/autoBackup';
 
 interface AppDataState {
   lists: ShoppingList[];
@@ -151,6 +165,14 @@ interface AppContextValue {
   deletePayment: (id: number) => void;
 
   // Backup & Restore
+  isInstalledMode: boolean;
+  autoBackupEnabled: boolean;
+  autoBackups: AutoBackupSnapshot[];
+  autoBackupSizeKB: number;
+  toggleAutoBackup: (enabled: boolean) => void;
+  createManualSnapshot: () => AutoBackupSnapshot | null;
+  restoreFromSnapshot: (snapshot: AutoBackupSnapshot, mode: 'merge' | 'replace') => void;
+  deleteAutoBackup: (id: string) => void;
   exportBackupJSON: (sections: BackupSectionKey[]) => string;
   exportBackupSQLite: (sections: BackupSectionKey[]) => Promise<Uint8Array>;
   parseBackupFile: (file: File) => Promise<{ format: 'json' | 'sqlite'; payload: BackupPayload }>;
@@ -165,10 +187,26 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const dbRef = useRef<FeiraFacilDB | null>(null);
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const bootedRef = useRef(false);
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
+  const [dbLoadError, setDbLoadError] = useState<DatabaseLoadError | null>(null);
+  const [confirmCleanReset, setConfirmCleanReset] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [state, setState] = useState<AppDataState>(EMPTY_STATE);
   const [route, setRoute] = useState<ScreenRoute>('lists');
+
+  const [isInstalledMode, setIsInstalledMode] = useState<boolean>(() => isStandaloneMode());
+  const [autoBackupEnabled, setAutoBackupEnabledState] = useState<boolean>(() =>
+    readAutoBackupEnabled(isStandaloneMode())
+  );
+  const [autoBackups, setAutoBackups] = useState<AutoBackupSnapshot[]>(() =>
+    loadAutoBackupSnapshots(isStandaloneMode())
+  );
+  const [autoBackupSizeKB, setAutoBackupSizeKB] = useState<number>(() =>
+    getAutoBackupStorageKB(isStandaloneMode())
+  );
 
   const [editingList, setEditingList] = useState<ShoppingList | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -176,25 +214,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [editingUnit, setEditingUnit] = useState<UnitOfMeasure | null>(null);
   const [editingPayment, setEditingPayment] = useState<PaymentMethod | null>(null);
 
-  const syncFromDb = useCallback(() => {
-    const db = dbRef.current;
-    if (!db) return;
-    const lists = db.getAllLists();
-    const rawActive = db.getActiveListId();
-    const activeListId = lists.some((l) => l.id === rawActive)
-      ? rawActive
-      : lists[0]?.id ?? '';
-    setState({
-      lists,
-      activeListId,
-      products: db.getAllProducts(),
-      categories: db.getAllCategories(),
-      units: db.getAllUnits(),
-      payments: db.getAllPayments(),
-      purchases: db.getAllPurchases(),
-      storageKB: db.getStorageStats().sizeKB,
-    });
+  const refreshAutoBackups = useCallback((installed: boolean) => {
+    setAutoBackups(loadAutoBackupSnapshots(installed));
+    setAutoBackupSizeKB(getAutoBackupStorageKB(installed));
+    setAutoBackupEnabledState(readAutoBackupEnabled(installed));
   }, []);
+
+  const scheduleAutoSnapshot = useCallback((db: FeiraFacilDB) => {
+    const installed = db.getDbMode() === 'installed';
+    if (!readAutoBackupEnabled(installed)) return;
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+    }
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      if (dbRef.current !== db) return;
+      try {
+        db.captureSnapshot('auto');
+        refreshAutoBackups(installed);
+      } catch {
+        // Ignore auto-backup failure so normal usage is never interrupted
+      }
+    }, 1500);
+  }, [refreshAutoBackups]);
+
+  const syncFromDb = useCallback(
+    (options?: { skipAutoSnapshot?: boolean }) => {
+      const db = dbRef.current;
+      if (!db) return;
+      const lists = db.getAllLists();
+      const rawActive = db.getActiveListId();
+      const activeListId = lists.some((l) => l.id === rawActive)
+        ? rawActive
+        : lists[0]?.id ?? '';
+      setState({
+        lists,
+        activeListId,
+        products: db.getAllProducts(),
+        categories: db.getAllCategories(),
+        units: db.getAllUnits(),
+        payments: db.getAllPayments(),
+        purchases: db.getAllPurchases(),
+        storageKB: db.getStorageStats().sizeKB,
+      });
+      const installed = db.getDbMode() === 'installed';
+      setIsInstalledMode(installed);
+      if (bootedRef.current && !options?.skipAutoSnapshot) {
+        scheduleAutoSnapshot(db);
+      }
+    },
+    [scheduleAutoSnapshot]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -202,16 +272,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .then((instance) => {
         if (cancelled) return;
         dbRef.current = instance;
-        syncFromDb();
+        const installed = instance.getDbMode() === 'installed';
+        setIsInstalledMode(installed);
+        setDbLoadError(null);
+        setDbError(null);
+        syncFromDb({ skipAutoSnapshot: true });
+        refreshAutoBackups(installed);
+        bootedRef.current = true;
         setDbReady(true);
       })
       .catch((err) => {
         if (cancelled) return;
-        setDbError(
-          err instanceof Error
-            ? err.message
-            : 'Não foi possível inicializar a base de dados SQLite.'
-        );
+        if (err instanceof DatabaseLoadError) {
+          setIsInstalledMode(err.isInstalled);
+          refreshAutoBackups(err.isInstalled);
+          setDbLoadError(err);
+          setDbError(err.message);
+        } else {
+          setDbError(
+            err instanceof Error
+              ? err.message
+              : 'Não foi possível inicializar a base de dados SQLite.'
+          );
+        }
       });
 
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
@@ -221,26 +304,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .then((installedInstance) => {
           if (cancelled) return;
           dbRef.current = installedInstance;
+          setIsInstalledMode(true);
+          setDbLoadError(null);
+          setDbError(null);
           setEditingList(null);
           setEditingProduct(null);
           setEditingCategory(null);
           setEditingUnit(null);
           setEditingPayment(null);
           setRoute('lists');
-          syncFromDb();
+          syncFromDb({ skipAutoSnapshot: true });
+          refreshAutoBackups(true);
+          bootedRef.current = true;
           setDbReady(true);
         })
-        .catch(() => {
-          // Keep current state if re-init fails
+        .catch((err) => {
+          if (err instanceof DatabaseLoadError) {
+            setIsInstalledMode(true);
+            refreshAutoBackups(true);
+            setDbLoadError(err);
+            setDbError(err.message);
+          }
         });
     };
     mediaQuery.addEventListener?.('change', handleDisplayModeChange);
 
     return () => {
       cancelled = true;
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
+      }
       mediaQuery.removeEventListener?.('change', handleDisplayModeChange);
     };
-  }, [syncFromDb]);
+  }, [syncFromDb, refreshAutoBackups]);
 
   const requireDb = (): FeiraFacilDB => {
     if (!dbRef.current) {
@@ -512,22 +608,184 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return requireDb().parseBackupFile(file);
   };
 
+  const toggleAutoBackup = (enabled: boolean) => {
+    const db = requireDb();
+    const installed = db.getDbMode() === 'installed';
+    writeAutoBackupEnabled(installed, enabled);
+    setAutoBackupEnabledState(enabled);
+    if (enabled) {
+      try {
+        db.captureSnapshot('auto');
+      } catch {
+        // Ignore snapshot failure
+      }
+      refreshAutoBackups(installed);
+    }
+  };
+
+  const createManualSnapshot = (): AutoBackupSnapshot | null => {
+    const db = requireDb();
+    const { saved } = db.captureSnapshot('manual');
+    refreshAutoBackups(db.getDbMode() === 'installed');
+    return saved;
+  };
+
+  const restoreFromSnapshot = (snapshot: AutoBackupSnapshot, mode: 'merge' | 'replace') => {
+    const db = requireDb();
+    db.restoreBackup(snapshot.payload, snapshot.payload.sections, mode);
+    syncFromDb({ skipAutoSnapshot: true });
+    refreshAutoBackups(db.getDbMode() === 'installed');
+  };
+
+  const deleteAutoBackup = (id: string) => {
+    const db = requireDb();
+    const installed = db.getDbMode() === 'installed';
+    const next = deleteAutoBackupSnapshot(installed, id);
+    setAutoBackups(next);
+    setAutoBackupSizeKB(getAutoBackupStorageKB(installed));
+  };
+
   const restoreBackup = (
     payload: BackupPayload,
     selectedSections: BackupSectionKey[],
     mode: 'merge' | 'replace'
   ) => {
-    requireDb().restoreBackup(payload, selectedSections, mode);
-    syncFromDb();
+    const db = requireDb();
+    db.restoreBackup(payload, selectedSections, mode);
+    syncFromDb({ skipAutoSnapshot: true });
+    refreshAutoBackups(db.getDbMode() === 'installed');
+  };
+
+  const handleDownloadRawEmergency = () => {
+    if (!dbLoadError) return;
+    const bytes = base64ToUint8(dbLoadError.rawBase64);
+    const copy = new Uint8Array(bytes);
+    const blob = new Blob([copy], { type: 'application/x-sqlite3' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `mercado-em-dia-recuperacao-${new Date().toISOString().slice(0, 10)}.sqlite`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleRecoverFromSnapshot = async (snapshot: AutoBackupSnapshot) => {
+    if (!dbLoadError) return;
+    setRecoveryBusy(true);
+    try {
+      const recovered = await FeiraFacilDB.restoreFromEmergencySnapshot(
+        dbLoadError.isInstalled,
+        snapshot.payload
+      );
+      dbRef.current = recovered;
+      setDbLoadError(null);
+      setDbError(null);
+      setConfirmCleanReset(false);
+      syncFromDb({ skipAutoSnapshot: true });
+      refreshAutoBackups(dbLoadError.isInstalled);
+      bootedRef.current = true;
+      setDbReady(true);
+    } catch (err) {
+      setDbError(
+        err instanceof Error ? err.message : 'Não foi possível restaurar o backup automático.'
+      );
+    } finally {
+      setRecoveryBusy(false);
+    }
+  };
+
+  const handleResetCleanDatabase = async () => {
+    if (!dbLoadError) return;
+    setRecoveryBusy(true);
+    try {
+      const fresh = await FeiraFacilDB.createClean(dbLoadError.isInstalled);
+      dbRef.current = fresh;
+      setDbLoadError(null);
+      setDbError(null);
+      setConfirmCleanReset(false);
+      syncFromDb({ skipAutoSnapshot: true });
+      refreshAutoBackups(dbLoadError.isInstalled);
+      bootedRef.current = true;
+      setDbReady(true);
+    } finally {
+      setRecoveryBusy(false);
+    }
   };
 
   if (dbError) {
+    const latestSnapshot = autoBackups[0];
     return (
       <div className="min-h-screen bg-light-surface text-light-on-surface flex items-center justify-center p-6">
-        <div className="max-w-sm w-full bg-light-surface-container-lowest rounded-xl p-6 shadow-sm flex flex-col gap-3 text-center">
-          <AppIcon name="database" size={36} className="text-light-error mx-auto" />
-          <h1 className="font-headline text-headline-md">Erro ao abrir banco local</h1>
-          <p className="font-body text-body-md text-light-on-surface-variant">{dbError}</p>
+        <div className="max-w-md w-full bg-light-surface-container-lowest rounded-xl p-6 shadow-sm border border-light-outline-variant/50 flex flex-col gap-4">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <span className="w-12 h-12 rounded-full bg-light-error-container text-light-error flex items-center justify-center">
+              <AppIcon name="warning" size={26} />
+            </span>
+            <h1 className="font-headline text-headline-md">Erro ao abrir banco local</h1>
+            <p className="font-body text-body-md text-light-on-surface-variant">{dbError}</p>
+          </div>
+
+          {dbLoadError && (
+            <div className="flex flex-col gap-2.5 pt-2 border-t border-light-outline-variant/40">
+              <button
+                type="button"
+                onClick={handleDownloadRawEmergency}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container cursor-pointer"
+              >
+                <AppIcon name="download" size={18} />
+                <span>Baixar arquivo salvo (.sqlite)</span>
+              </button>
+
+              {latestSnapshot && (
+                <button
+                  type="button"
+                  disabled={recoveryBusy}
+                  onClick={() => handleRecoverFromSnapshot(latestSnapshot)}
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container disabled:opacity-50 cursor-pointer px-4"
+                >
+                  <AppIcon name="restore" size={18} />
+                  <span>
+                    Restaurar backup de {formatSnapshotDateTime(latestSnapshot.createdAt)}
+                  </span>
+                </button>
+              )}
+
+              {!confirmCleanReset ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmCleanReset(true)}
+                  className="w-full min-h-[40px] rounded-full text-light-error font-label text-label-md hover:bg-light-error-container/30 cursor-pointer"
+                >
+                  Iniciar com base limpa
+                </button>
+              ) : (
+                <div className="rounded-lg bg-light-error-container/40 p-3 flex flex-col gap-2 text-center">
+                  <p className="font-body text-label-md text-light-on-surface">
+                    Tem certeza? Baixe o arquivo salvo antes de substituir a base local.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmCleanReset(false)}
+                      className="flex-1 min-h-[38px] rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-md cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={recoveryBusy}
+                      onClick={handleResetCleanDatabase}
+                      className="flex-1 min-h-[38px] rounded-full bg-light-error text-light-on-error font-label text-label-md cursor-pointer"
+                    >
+                      Confirmar
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -612,6 +870,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updatePayment,
         checkDeletePayment,
         deletePayment,
+        isInstalledMode,
+        autoBackupEnabled,
+        autoBackups,
+        autoBackupSizeKB,
+        toggleAutoBackup,
+        createManualSnapshot,
+        restoreFromSnapshot,
+        deleteAutoBackup,
         exportBackupJSON,
         exportBackupSQLite,
         parseBackupFile,

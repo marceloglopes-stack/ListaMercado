@@ -1,5 +1,6 @@
 import initSqlJsInline from 'sql.js/dist/sql-wasm-inline.js';
 import type { BindParams, Database, SqlJsStatic } from 'sql.js';
+import { APP_VERSION } from '../config/appInfo';
 import {
   INITIAL_CATEGORIES,
   INITIAL_LISTS,
@@ -9,6 +10,8 @@ import {
   INITIAL_UNITS,
 } from '../data/seed';
 import type {
+  AutoBackupReason,
+  AutoBackupSnapshot,
   BackupPayload,
   BackupSectionKey,
   Category,
@@ -24,6 +27,31 @@ import type {
   UnitOfMeasure,
 } from '../types';
 import { formatISOToBR } from '../utils/format';
+import {
+  isAutoBackupEnabled,
+  saveAutoBackupSnapshot,
+} from '../utils/autoBackup';
+
+export const ALL_BACKUP_SECTIONS: BackupSectionKey[] = [
+  'categories',
+  'units',
+  'payments',
+  'products',
+  'lists',
+  'purchases',
+];
+
+export class DatabaseLoadError extends Error {
+  readonly rawBase64: string;
+  readonly isInstalled: boolean;
+
+  constructor(message: string, rawBase64: string, isInstalled: boolean) {
+    super(message);
+    this.name = 'DatabaseLoadError';
+    this.rawBase64 = rawBase64;
+    this.isInstalled = isInstalled;
+  }
+}
 
 export const DEMO_STORAGE_KEY = 'feirafacil_sqlite_v1';
 export const SQLITE_STORAGE_KEY = DEMO_STORAGE_KEY;
@@ -59,7 +87,7 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(parts.join(''));
 }
 
-function base64ToUint8(base64: string): Uint8Array {
+export function base64ToUint8(base64: string): Uint8Array {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
@@ -455,11 +483,42 @@ export class FeiraFacilDB {
         const bytes = base64ToUint8(savedBase64);
         const db = new SQL.Database(bytes);
         db.run(SCHEMA_SQL);
+        const prevVersionRow = queryOne<{ value: string }>(
+          db,
+          "SELECT value FROM app_meta WHERE key = 'app_version'"
+        );
+        const previousVersion = prevVersionRow?.value ?? '';
         ensureSchemaColumns(db);
         const instance = new FeiraFacilDB(db, storageKey, isInstalled);
+
+        if (previousVersion !== APP_VERSION) {
+          // Automatically snapshot existing data when a new app version opens it
+          if (isAutoBackupEnabled(isInstalled)) {
+            try {
+              instance.captureSnapshot('update', {
+                previousVersion: previousVersion || 'anterior',
+              });
+            } catch {
+              // Never block app boot if snapshot storage fails
+            }
+          }
+          execStmt(
+            db,
+            "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('app_version', ?)",
+            [APP_VERSION]
+          );
+          instance.persist();
+        }
         return instance;
-      } catch {
-        // Fall through to fresh initialization if stored binary is corrupted
+      } catch (err) {
+        // NEVER overwrite an existing unreadable database silently
+        const detail =
+          err instanceof Error ? err.message : 'Erro desconhecido ao ler o banco local.';
+        throw new DatabaseLoadError(
+          `Não foi possível abrir a base local existente (${detail}). Seus dados foram mantidos intactos para recuperação.`,
+          savedBase64,
+          isInstalled
+        );
       }
     }
 
@@ -495,13 +554,59 @@ export class FeiraFacilDB {
       );
     }
 
+    execStmt(
+      db,
+      "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('app_version', ?)",
+      [APP_VERSION]
+    );
+
     const instance = new FeiraFacilDB(db, storageKey, isInstalled);
     instance.persist();
     return instance;
   }
 
+  static async createClean(isInstalled: boolean): Promise<FeiraFacilDB> {
+    const SQL = await getSqlModule();
+    const storageKey = isInstalled ? INSTALLED_STORAGE_KEY : DEMO_STORAGE_KEY;
+    const db = new SQL.Database();
+    db.run(SCHEMA_SQL);
+    execStmt(db, "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('activeListId', '')");
+    execStmt(
+      db,
+      "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('db_mode', ?)",
+      [isInstalled ? 'installed' : 'demo']
+    );
+    execStmt(
+      db,
+      "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('app_version', ?)",
+      [APP_VERSION]
+    );
+    const instance = new FeiraFacilDB(db, storageKey, isInstalled);
+    instance.persist();
+    return instance;
+  }
+
+  static async restoreFromEmergencySnapshot(
+    isInstalled: boolean,
+    payload: BackupPayload
+  ): Promise<FeiraFacilDB> {
+    const instance = await FeiraFacilDB.createClean(isInstalled);
+    instance.restoreBackup(payload, payload.sections, 'replace', {
+      skipPreRestoreSnapshot: true,
+    });
+    return instance;
+  }
+
   getDbMode(): 'demo' | 'installed' {
     return this.installedMode ? 'installed' : 'demo';
+  }
+
+  captureSnapshot(
+    reason: AutoBackupReason,
+    options?: { previousVersion?: string }
+  ): { snapshots: AutoBackupSnapshot[]; saved: AutoBackupSnapshot | null } {
+    const payload = this.buildBackupPayload(ALL_BACKUP_SECTIONS);
+    return saveAutoBackupSnapshot(this.installedMode, payload, reason, options);
   }
 
   persist(): void {
@@ -1850,7 +1955,8 @@ export class FeiraFacilDB {
   restoreBackup(
     payload: BackupPayload,
     requestedSections: BackupSectionKey[],
-    mode: 'merge' | 'replace'
+    mode: 'merge' | 'replace',
+    options?: { skipPreRestoreSnapshot?: boolean }
   ): void {
     const selected = new Set<BackupSectionKey>(
       FeiraFacilDB.resolveExportDependencies(requestedSections).filter((s) =>
@@ -1860,6 +1966,14 @@ export class FeiraFacilDB {
 
     if (selected.size === 0) {
       throw new Error('Selecione ao menos um grupo de dados disponível para restaurar.');
+    }
+
+    if (!options?.skipPreRestoreSnapshot && isAutoBackupEnabled(this.installedMode)) {
+      try {
+        this.captureSnapshot('pre-restore');
+      } catch {
+        // Proceed with restore even if pre-restore snapshot cannot be written
+      }
     }
 
     runInTransaction(this.db, () => {

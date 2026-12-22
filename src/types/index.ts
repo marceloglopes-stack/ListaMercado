@@ -117,6 +117,19 @@ export interface BackupPayload {
   };
 }
 
+export type AutoBackupReason = 'update' | 'auto' | 'pre-restore' | 'manual';
+
+export interface AutoBackupSnapshot {
+  id: string;
+  createdAt: string; // ISO string
+  appVersion: string;
+  previousVersion?: string;
+  reason: AutoBackupReason;
+  totalRecords: number;
+  counts: Record<BackupSectionKey, number>;
+  payload: BackupPayload;
+}
+
 export interface DeleteCheckResult {
   canDeleteDirectly: boolean;
   blockingReason?: string;
