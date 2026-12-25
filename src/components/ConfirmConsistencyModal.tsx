@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AppIcon } from './AppIcon';
+import { ModalBase } from './ModalBase';
 
 export interface ReassignOption {
   id: number;
@@ -39,24 +40,17 @@ export const ConfirmConsistencyModal: React.FC<ConfirmConsistencyModalProps> = (
     setSelectedTarget(reassignOptions[0]?.id);
   }, [open, reassignOptions]);
 
-  if (!open) return null;
-
   const isBlocked = mode === 'blocked';
   const isReassign = mode === 'reassign' && reassignOptions.length > 0;
 
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
-      className="fixed inset-0 z-50 bg-light-on-surface/40 backdrop-blur-[2px] flex items-center justify-center p-page-margin"
+    <ModalBase
+      open={open}
+      onClose={onCancel}
+      zIndexClass="z-50"
+      ariaLabelledBy="consistency-modal-title"
+      panelClassName="w-full max-w-[380px] bg-light-surface-container-lowest rounded-xl p-gutter-2xl shadow-[0_12px_32px_rgba(27,28,26,0.18)] flex flex-col gap-gutter-lg"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="consistency-modal-title"
-        className="w-full max-w-[380px] bg-light-surface-container-lowest rounded-xl p-gutter-2xl shadow-[0_12px_32px_rgba(27,28,26,0.18)] flex flex-col gap-gutter-lg"
-      >
         <div className="flex items-start gap-gutter-md">
           <span
             className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
@@ -139,7 +133,6 @@ export const ConfirmConsistencyModal: React.FC<ConfirmConsistencyModalProps> = (
             {isBlocked ? 'Entendi' : 'Cancelar'}
           </button>
         </div>
-      </div>
-    </div>
+      </ModalBase>
   );
 };

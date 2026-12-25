@@ -3,13 +3,13 @@ import { AppIcon } from '../components/AppIcon';
 import { AppShell } from '../components/AppShell';
 import { useApp } from '../context/AppContext';
 import type { Product, ShoppingListItem } from '../types';
-import {
-  formatBRL,
-  formatBRLInput,
-  formatPriceOnly,
-  formatQty,
-  parseBRLInput,
-} from '../utils/format';
+import { formatBRL, formatBRLInput, formatQty } from '../utils/format';
+import { buildUnitStepMap, getUnitStep } from '../utils/units';
+import { AddItemModal } from './shopping/AddItemModal';
+import { BudgetModal } from './shopping/BudgetModal';
+import { EntryKeypadModal } from './shopping/EntryKeypadModal';
+import { ListSwitcherModal } from './shopping/ListSwitcherModal';
+import { StoreSwitcherModal } from './shopping/StoreSwitcherModal';
 
 export const ShoppingScreen: React.FC = () => {
   const {
@@ -92,16 +92,10 @@ export const ShoppingScreen: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeList?.id, categoriesConfigKey]);
 
-  const unitStepByAbbr = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const u of units) {
-      map.set(u.abbr.toLowerCase(), u.mode.startsWith('Fracionada') ? 0.5 : 1);
-    }
-    return map;
-  }, [units]);
+  const unitStepByAbbr = useMemo(() => buildUnitStepMap(units), [units]);
 
   const getStepForUnit = (unitAbbr: string): number =>
-    unitStepByAbbr.get(unitAbbr.toLowerCase()) ?? (unitAbbr.toLowerCase() === 'kg' ? 0.5 : 1);
+    getUnitStep(unitAbbr, unitStepByAbbr);
 
   const openKeypad = (item: ShoppingListItem) => {
     setEditingItem(item);
@@ -130,18 +124,6 @@ export const ShoppingScreen: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [editingItem, activeList, editQty, editCents, updateListItemEntry]);
-
-  // Escape closes add-item modal
-  useEffect(() => {
-    if (!addItemCategory) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setAddItemCategory(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [addItemCategory]);
 
   // Auto-dismiss inline add feedback
   useEffect(() => {
@@ -1326,663 +1308,91 @@ export const ShoppingScreen: React.FC = () => {
         </div>
       </footer>
 
-      {/* Add Item to Category Modal */}
-      {addItemCategory && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setAddItemCategory(null);
-          }}
-          className="fixed inset-0 z-40 bg-light-on-surface/40 backdrop-blur-[2px] flex items-end md:items-center justify-center md:p-6"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="add-item-modal-title"
-            className="w-full max-w-[430px] md:max-w-lg bg-light-surface-container-lowest rounded-t-xl md:rounded-xl p-gutter-xl shadow-[0_-8px_32px_rgba(27,28,26,0.14)] flex flex-col gap-gutter-md max-h-[85vh]"
-          >
-            <div className="flex items-start justify-between gap-gutter-md">
-              <div className="flex items-center gap-gutter-sm min-w-0">
-                <span className="w-10 h-10 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
-                  <AppIcon
-                    name={categoryIconMap.get(addItemCategory.toLowerCase()) ?? 'category'}
-                    size={20}
-                  />
-                </span>
-                <div className="min-w-0">
-                  <h3
-                    id="add-item-modal-title"
-                    className="font-headline text-headline-md text-light-on-surface truncate"
-                  >
-                    Adicionar em {addItemCategory}
-                  </h3>
-                  {activeTab === 'cart' && (
-                    <p className="font-label text-label-sm font-normal text-light-on-surface-variant">
-                      O item será incluído na aba Faltam.
-                    </p>
-                  )}
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar"
-                onClick={() => setAddItemCategory(null)}
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container shrink-0 cursor-pointer"
-              >
-                <AppIcon name="close" size={18} />
-              </button>
-            </div>
+      <AddItemModal
+        category={addItemCategory}
+        categoryIcon={
+          addItemCategory
+            ? categoryIconMap.get(addItemCategory.toLowerCase()) ?? 'category'
+            : 'category'
+        }
+        activeTab={activeTab}
+        mode={addItemMode}
+        catalogSearch={catalogSearch}
+        catalogProducts={categoryCatalogProducts}
+        hasAvailableNewCatalog={hasAvailableNewCatalog}
+        activeListProductIds={activeListProductIds}
+        catalogQtyMap={catalogQtyMap}
+        units={units}
+        newProdName={newProdName}
+        newProdBrand={newProdBrand}
+        newProdUnit={newProdUnit}
+        newProdQty={newProdQty}
+        error={addItemError}
+        getStepForUnit={getStepForUnit}
+        onClose={() => setAddItemCategory(null)}
+        onChangeMode={(mode) => {
+          setAddItemError(null);
+          setAddItemMode(mode);
+        }}
+        onChangeCatalogSearch={setCatalogSearch}
+        onAdjustCatalogQty={adjustCatalogQty}
+        onAddCatalogProduct={handleAddCatalogProduct}
+        onChangeNewProdName={setNewProdName}
+        onChangeNewProdBrand={setNewProdBrand}
+        onChangeNewProdUnit={setNewProdUnit}
+        onChangeNewProdQty={setNewProdQty}
+        onSubmitNewProduct={handleCreateAndAddProduct}
+      />
 
-            {/* Mode Switcher */}
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-light-surface-container-high">
-              <button
-                type="button"
-                onClick={() => {
-                  setAddItemError(null);
-                  setAddItemMode('catalog');
-                }}
-                className={`min-h-[36px] rounded-lg font-label text-label-md transition-colors cursor-pointer ${
-                  addItemMode === 'catalog'
-                    ? 'bg-light-surface-container-lowest text-light-primary shadow-sm'
-                    : 'text-light-on-surface-variant hover:text-light-on-surface'
-                }`}
-              >
-                Do catálogo
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAddItemError(null);
-                  setAddItemMode('new');
-                }}
-                className={`min-h-[36px] rounded-lg font-label text-label-md transition-colors cursor-pointer ${
-                  addItemMode === 'new'
-                    ? 'bg-light-surface-container-lowest text-light-primary shadow-sm'
-                    : 'text-light-on-surface-variant hover:text-light-on-surface'
-                }`}
-              >
-                Novo produto
-              </button>
-            </div>
+      <EntryKeypadModal
+        item={editingItem}
+        qty={editQty}
+        cents={editCents}
+        getStepForUnit={getStepForUnit}
+        onClose={() => setEditingItem(null)}
+        onChangeQty={setEditQty}
+        onKey={handleKeypadKey}
+        onConfirm={handleConfirmEntry}
+      />
 
-            {addItemMode === 'catalog' ? (
-              <div className="flex flex-col gap-gutter-sm min-h-0 flex-1">
-                {categoryCatalogProducts.length > 4 && (
-                  <div className="relative flex items-center">
-                    <AppIcon
-                      name="search"
-                      size={17}
-                      className="text-light-on-surface-variant absolute left-gutter-md pointer-events-none"
-                    />
-                    <input
-                      type="text"
-                      value={catalogSearch}
-                      onChange={(e) => setCatalogSearch(e.target.value)}
-                      placeholder={`Buscar em ${addItemCategory}...`}
-                      className="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant pl-9 pr-gutter-md py-2 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                    />
-                  </div>
-                )}
+      <ListSwitcherModal
+        open={listModalOpen}
+        lists={lists}
+        activeListId={activeList.id}
+        onClose={() => setListModalOpen(false)}
+        onSelectList={(listId) => {
+          setActiveListId(listId);
+          setActiveTab('remaining');
+          setCollapsedKeys({});
+          clearFilters();
+          setListModalOpen(false);
+        }}
+      />
 
-                <div className="flex flex-col gap-gutter-xs overflow-y-auto max-h-[45vh] py-0.5 pr-gutter-md">
-                  {categoryCatalogProducts.length === 0 ? (
-                    <div className="rounded-xl bg-light-surface-container-low p-gutter-lg text-center flex flex-col gap-gutter-sm items-center">
-                      <p className="font-body text-body-md text-light-on-surface-variant">
-                        {hasAvailableNewCatalog
-                          ? 'Nenhum produto encontrado para essa busca.'
-                          : `Todos os produtos de ${addItemCategory} já estão na lista.`}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setAddItemMode('new')}
-                        className="px-gutter-lg py-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md cursor-pointer"
-                      >
-                        Cadastrar novo produto
-                      </button>
-                    </div>
-                  ) : (
-                    categoryCatalogProducts.map((product) => {
-                      const alreadyInList = activeListProductIds.has(product.id);
-                      const qty = catalogQtyMap[product.id] ?? 1;
-                      return (
-                        <div
-                          key={product.id}
-                          className={`rounded-xl px-gutter-md py-gutter-sm border flex items-center justify-between gap-gutter-sm ${
-                            alreadyInList
-                              ? 'bg-light-surface-container-low/60 border-light-outline-variant/30 opacity-75'
-                              : 'bg-light-surface-container-lowest border-light-outline-variant/50'
-                          }`}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="font-body text-title-md text-light-on-surface truncate leading-snug">
-                              {product.name}
-                            </p>
-                            <p className="font-label text-label-sm font-normal text-light-on-surface-variant truncate">
-                              {product.unit}
-                              {product.brand ? ` · ${product.brand}` : ''}
-                            </p>
-                          </div>
+      <StoreSwitcherModal
+        open={storeModalOpen}
+        value={customStoreInput}
+        onChangeValue={setCustomStoreInput}
+        onClose={() => setStoreModalOpen(false)}
+        onConfirm={() => {
+          updateListStore(activeList.id, customStoreInput);
+          setStoreModalOpen(false);
+        }}
+      />
 
-                          {alreadyInList ? (
-                            <span className="inline-flex items-center gap-1 px-gutter-md py-1 rounded-full bg-light-surface-variant text-light-primary font-label text-label-sm shrink-0">
-                              <AppIcon name="check" size={13} filled />
-                              <span>Na lista</span>
-                            </span>
-                          ) : (
-                            <div className="flex items-center gap-gutter-xs shrink-0">
-                              <div className="flex items-center bg-light-surface-container-low rounded-full p-0.5">
-                                <button
-                                  type="button"
-                                  aria-label={`Diminuir quantidade de ${product.name}`}
-                                  onClick={() => adjustCatalogQty(product, -1)}
-                                  className="w-6 h-6 rounded-full bg-light-surface-container-lowest text-light-on-surface flex items-center justify-center cursor-pointer"
-                                >
-                                  <AppIcon name="remove" size={13} />
-                                </button>
-                                <span className="font-mono text-label-sm text-light-on-surface tabular-nums px-1.5">
-                                  {formatQty(qty)}
-                                </span>
-                                <button
-                                  type="button"
-                                  aria-label={`Aumentar quantidade de ${product.name}`}
-                                  onClick={() => adjustCatalogQty(product, 1)}
-                                  className="w-6 h-6 rounded-full bg-light-surface-container-lowest text-light-on-surface flex items-center justify-center cursor-pointer"
-                                >
-                                  <AppIcon name="add" size={13} />
-                                </button>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => handleAddCatalogProduct(product)}
-                                className="inline-flex items-center gap-1 px-gutter-md py-1.5 min-h-[32px] rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm cursor-pointer whitespace-nowrap"
-                              >
-                                <AppIcon name="add" size={14} />
-                                <span>Incluir</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-
-                {categoryCatalogProducts.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setAddItemMode('new')}
-                    className="mt-1 self-center font-label text-label-md text-light-primary hover:underline cursor-pointer"
-                  >
-                    Não encontrou? Cadastrar novo em {addItemCategory}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <form onSubmit={handleCreateAndAddProduct} className="flex flex-col gap-gutter-md">
-                {addItemError && (
-                  <div
-                    role="alert"
-                    className="rounded-lg bg-light-error-container text-light-on-error-container px-gutter-md py-gutter-xs font-body text-body-md"
-                  >
-                    {addItemError}
-                  </div>
-                )}
-
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-md text-light-on-surface">
-                    Nome do produto
-                  </span>
-                  <input
-                    type="text"
-                    autoFocus
-                    value={newProdName}
-                    onChange={(e) => setNewProdName(e.target.value)}
-                    placeholder="Ex: Maçã Gala, Detergente..."
-                    className="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                  />
-                </label>
-
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-md text-light-on-surface">
-                    Marca <span className="text-light-on-surface-variant font-normal">(opcional)</span>
-                  </span>
-                  <input
-                    type="text"
-                    value={newProdBrand}
-                    onChange={(e) => setNewProdBrand(e.target.value)}
-                    placeholder="Ex: Ypê, Camil..."
-                    className="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                  />
-                </label>
-
-                <div className="grid grid-cols-2 gap-gutter-md">
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-md text-light-on-surface">
-                      Unidade
-                    </span>
-                    <select
-                      value={newProdUnit}
-                      onChange={(e) => {
-                        setNewProdUnit(e.target.value);
-                        setNewProdQty(1);
-                      }}
-                      className="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none min-h-[42px]"
-                    >
-                      {units.map((u) => (
-                        <option key={u.id} value={u.abbr}>
-                          {u.name} ({u.abbr})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <div className="flex flex-col gap-1">
-                    <span className="font-label text-label-md text-light-on-surface">
-                      Quantidade
-                    </span>
-                    <div className="flex items-center justify-between bg-light-surface-container-low border border-light-outline-variant rounded-md px-2 min-h-[42px]">
-                      <button
-                        type="button"
-                        aria-label="Diminuir quantidade"
-                        onClick={() => {
-                          const step = getStepForUnit(newProdUnit);
-                          setNewProdQty((q) => Math.max(step, Number((q - step).toFixed(2))));
-                        }}
-                        className="w-7 h-7 rounded-full bg-light-surface-container-lowest text-light-on-surface flex items-center justify-center shadow-sm cursor-pointer"
-                      >
-                        <AppIcon name="remove" size={15} />
-                      </button>
-                      <span className="font-mono text-mono-md text-light-on-surface tabular-nums">
-                        {formatQty(newProdQty)}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Aumentar quantidade"
-                        onClick={() => {
-                          const step = getStepForUnit(newProdUnit);
-                          setNewProdQty((q) => Number((q + step).toFixed(2)));
-                        }}
-                        className="w-7 h-7 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm cursor-pointer"
-                      >
-                        <AppIcon name="add" size={15} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-gutter-xs rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg shadow-sm transition-colors cursor-pointer mt-1"
-                >
-                  <AppIcon name="add" size={18} />
-                  <span>Adicionar à lista</span>
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Bottom-Sheet Keypad for Quantity & Price Entry */}
-      {editingItem && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setEditingItem(null);
-          }}
-          className="fixed inset-0 z-40 bg-light-on-surface/40 backdrop-blur-[2px] flex items-end md:items-center justify-center md:p-6"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sheet-item-title"
-            className="w-full max-w-[430px] md:max-w-md bg-light-surface-container-lowest rounded-t-xl md:rounded-xl p-gutter-xl shadow-[0_-8px_32px_rgba(27,28,26,0.14)] flex flex-col gap-gutter-lg"
-          >
-            {/* Sheet Header */}
-            <div className="flex items-start justify-between gap-gutter-md">
-              <div className="min-w-0">
-                <span className="font-label text-label-md text-light-on-surface-variant">
-                  {editingItem.category} · {editingItem.unit}
-                </span>
-                <h3
-                  id="sheet-item-title"
-                  className="font-headline text-headline-md text-light-on-surface truncate"
-                >
-                  {editingItem.name}
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar teclado"
-                onClick={() => setEditingItem(null)}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container transition-colors shrink-0 cursor-pointer"
-              >
-                <AppIcon name="close" size={20} />
-              </button>
-            </div>
-
-            {/* Quantity Stepper & Price Display */}
-            <div className="grid grid-cols-2 gap-gutter-md">
-              <div className="bg-light-surface-container-low rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-light-on-surface-variant">
-                  Quantidade
-                </span>
-                <div className="flex items-center justify-between gap-gutter-sm">
-                  <button
-                    type="button"
-                    aria-label="Diminuir quantidade"
-                    onClick={() => {
-                      const step = getStepForUnit(editingItem.unit);
-                      setEditQty((q) => Math.max(step, Number((q - step).toFixed(2))));
-                    }}
-                    className="w-9 h-9 rounded-full bg-light-surface-container-lowest text-light-on-surface flex items-center justify-center shadow-sm hover:bg-light-surface-container cursor-pointer"
-                  >
-                    <AppIcon name="remove" size={18} />
-                  </button>
-                  <span className="font-mono text-mono-lg text-light-on-surface tabular-nums">
-                    {formatQty(editQty)}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Aumentar quantidade"
-                    onClick={() => {
-                      const step = getStepForUnit(editingItem.unit);
-                      setEditQty((q) => Number((q + step).toFixed(2)));
-                    }}
-                    className="w-9 h-9 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center shadow-sm hover:bg-light-primary-container cursor-pointer"
-                  >
-                    <AppIcon name="add" size={18} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="bg-light-surface-container-low rounded-lg p-gutter-md flex flex-col justify-between gap-gutter-xs border-2 border-light-primary">
-                <span className="font-label text-label-md text-light-primary">
-                  Valor unitário (R$)
-                </span>
-                <span className="font-mono text-mono-lg text-light-on-surface tabular-nums text-right">
-                  {formatPriceOnly(editCents)}
-                </span>
-              </div>
-            </div>
-
-            {/* Numeric Keypad */}
-            <div className="grid grid-cols-3 gap-gutter-sm">
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
-                <button
-                  key={digit}
-                  type="button"
-                  onClick={() => handleKeypadKey(digit)}
-                  className="h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container active:bg-light-surface-container-high font-mono text-mono-md text-light-on-surface transition-colors cursor-pointer"
-                >
-                  {digit}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => handleKeypadKey('clear')}
-                className="h-12 rounded-md bg-light-surface-container hover:bg-light-surface-container-high font-label text-label-md text-light-on-surface-variant transition-colors cursor-pointer"
-              >
-                Limpar
-              </button>
-              <button
-                type="button"
-                onClick={() => handleKeypadKey('0')}
-                className="h-12 rounded-md bg-light-surface-container-low hover:bg-light-surface-container active:bg-light-surface-container-high font-mono text-mono-md text-light-on-surface transition-colors cursor-pointer"
-              >
-                0
-              </button>
-              <button
-                type="button"
-                aria-label="Apagar dígito"
-                onClick={() => handleKeypadKey('back')}
-                className="h-12 rounded-md bg-light-surface-container hover:bg-light-surface-container-high text-light-on-surface flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <AppIcon name="backspace" size={20} />
-              </button>
-            </div>
-
-            {/* Confirm CTA */}
-            <button
-              type="button"
-              onClick={handleConfirmEntry}
-              className="w-full min-h-[52px] inline-flex items-center justify-between gap-gutter-sm bg-light-primary text-light-on-primary px-gutter-2xl py-gutter-lg rounded-full shadow-sm hover:bg-light-primary-container active:scale-[0.98] transition-all duration-state-change cursor-pointer"
-            >
-              <span className="font-label text-label-lg">Confirmar no carrinho</span>
-              <span className="font-mono text-mono-md tabular-nums">
-                {formatBRL(editQty * (editCents / 100))}
-              </span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* List Switcher Modal */}
-      {listModalOpen && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setListModalOpen(false);
-          }}
-          className="fixed inset-0 z-40 bg-light-on-surface/40 backdrop-blur-[2px] flex items-end md:items-center justify-center md:p-6"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="list-modal-title"
-            className="w-full max-w-[430px] md:max-w-md bg-light-surface-container-lowest rounded-t-xl md:rounded-xl p-gutter-xl shadow-[0_-8px_32px_rgba(27,28,26,0.14)] flex flex-col gap-gutter-lg"
-          >
-            <div className="flex items-center justify-between">
-              <h3
-                id="list-modal-title"
-                className="font-headline text-headline-md text-light-on-surface"
-              >
-                Escolher lista
-              </h3>
-              <button
-                type="button"
-                aria-label="Fechar listas"
-                onClick={() => setListModalOpen(false)}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface cursor-pointer"
-              >
-                <AppIcon name="close" size={20} />
-              </button>
-            </div>
-            <div className="flex flex-col gap-gutter-md max-h-[60vh] overflow-y-auto py-0.5 pr-gutter-md">
-              {lists.map((l) => {
-                const isCurrent = l.id === activeList.id;
-                return (
-                  <button
-                    key={l.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveListId(l.id);
-                      setActiveTab('remaining');
-                      setCollapsedKeys({});
-                      clearFilters();
-                      setListModalOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between p-gutter-lg rounded-lg transition-colors cursor-pointer ${
-                      isCurrent
-                        ? 'bg-light-primary text-light-on-primary'
-                        : 'bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container'
-                    }`}
-                  >
-                    <div className="text-left">
-                      <div className="font-headline text-title-md">{l.name}</div>
-                      <div
-                        className={`font-body text-body-md ${
-                          isCurrent
-                            ? 'text-light-on-primary/80'
-                            : 'text-light-on-surface-variant'
-                        }`}
-                      >
-                        {l.store} · {l.items.length} itens
-                      </div>
-                    </div>
-                    {isCurrent && (
-                      <AppIcon name="check_circle" size={20} filled />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Store Switcher Modal */}
-      {storeModalOpen && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setStoreModalOpen(false);
-          }}
-          className="fixed inset-0 z-40 bg-light-on-surface/40 backdrop-blur-[2px] flex items-end md:items-center justify-center md:p-6"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="store-modal-title"
-            className="w-full max-w-[430px] md:max-w-md bg-light-surface-container-lowest rounded-t-xl md:rounded-xl p-gutter-xl shadow-[0_-8px_32px_rgba(27,28,26,0.14)] flex flex-col gap-gutter-lg"
-          >
-            <div className="flex items-center justify-between">
-              <h3
-                id="store-modal-title"
-                className="font-headline text-headline-md text-light-on-surface"
-              >
-                Estabelecimento atual
-              </h3>
-              <button
-                type="button"
-                aria-label="Fechar"
-                onClick={() => setStoreModalOpen(false)}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface cursor-pointer"
-              >
-                <AppIcon name="close" size={20} />
-              </button>
-            </div>
-            <input
-              type="text"
-              value={customStoreInput}
-              onChange={(e) => setCustomStoreInput(e.target.value)}
-              placeholder="Nome do mercado"
-              className="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                updateListStore(activeList.id, customStoreInput);
-                setStoreModalOpen(false);
-              }}
-              className="w-full min-h-[48px] bg-light-primary text-light-on-primary rounded-full font-label text-label-lg cursor-pointer"
-            >
-              Confirmar mercado
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Budget Modal */}
-      {budgetModalOpen && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setBudgetModalOpen(false);
-          }}
-          className="fixed inset-0 z-40 bg-light-on-surface/40 backdrop-blur-[2px] flex items-end md:items-center justify-center md:p-6"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="budget-modal-title"
-            className="w-full max-w-[430px] md:max-w-md bg-light-surface-container-lowest rounded-t-xl md:rounded-xl p-gutter-xl shadow-[0_-8px_32px_rgba(27,28,26,0.14)] flex flex-col gap-gutter-lg"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3
-                  id="budget-modal-title"
-                  className="font-headline text-headline-md text-light-on-surface"
-                >
-                  Orçamento previsto
-                </h3>
-                <p className="font-body text-body-md text-light-on-surface-variant">
-                  Meta de gasto para {activeList.name}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar"
-                onClick={() => setBudgetModalOpen(false)}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface cursor-pointer shrink-0"
-              >
-                <AppIcon name="close" size={20} />
-              </button>
-            </div>
-
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-md text-light-on-surface">
-                Valor da meta (R$)
-              </span>
-              <div className="relative flex items-center">
-                <span className="font-mono text-mono-md text-light-on-surface-variant absolute left-gutter-lg pointer-events-none">
-                  R$
-                </span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  autoFocus
-                  value={budgetInput}
-                  onChange={(e) => setBudgetInput(e.target.value)}
-                  placeholder="0,00"
-                  className="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant pl-11 pr-gutter-lg py-gutter-md font-mono text-mono-lg text-light-on-surface focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 focus:outline-none"
-                />
-              </div>
-            </label>
-
-            {(() => {
-              const previewBudget = parseBRLInput(budgetInput);
-              if (!previewBudget) return null;
-              const diff = previewBudget - cartTotal;
-              const isOver = diff < 0;
-              return (
-                <div className="rounded-lg bg-light-surface-container-low px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
-                  <span className="font-body text-body-md text-light-on-surface-variant">
-                    No carrinho agora: <strong className="font-mono text-light-on-surface">{formatBRL(cartTotal)}</strong>
-                  </span>
-                  <span
-                    className={`font-mono text-mono-sm font-semibold tabular-nums ${
-                      isOver ? 'text-light-error' : 'text-light-primary'
-                    }`}
-                  >
-                    {isOver ? `Excede ${formatBRL(Math.abs(diff))}` : `Restam ${formatBRL(diff)}`}
-                  </span>
-                </div>
-              );
-            })()}
-
-            <div className="flex flex-col gap-gutter-sm">
-              <button
-                type="button"
-                onClick={() => {
-                  updateListBudget(activeList.id, parseBRLInput(budgetInput));
-                  setBudgetModalOpen(false);
-                }}
-                className="w-full min-h-[48px] bg-light-primary text-light-on-primary rounded-full font-label text-label-lg cursor-pointer"
-              >
-                Salvar orçamento
-              </button>
-              {activeList.budget && activeList.budget > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateListBudget(activeList.id, undefined);
-                    setBudgetModalOpen(false);
-                  }}
-                  className="w-full min-h-[42px] bg-light-surface-container-low text-light-on-surface-variant hover:text-light-error rounded-full font-label text-label-md cursor-pointer transition-colors"
-                >
-                  Remover orçamento
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <BudgetModal
+        open={budgetModalOpen}
+        listName={activeList.name}
+        currentBudget={activeList.budget}
+        budgetInput={budgetInput}
+        cartTotal={cartTotal}
+        onChangeInput={setBudgetInput}
+        onClose={() => setBudgetModalOpen(false)}
+        onSave={(budget) => {
+          updateListBudget(activeList.id, budget);
+          setBudgetModalOpen(false);
+        }}
+      />
     </AppShell>
   );
 };

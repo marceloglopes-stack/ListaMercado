@@ -6,6 +6,7 @@ import { SuccessModal } from '../components/SuccessModal';
 import { useApp } from '../context/AppContext';
 import type { DeleteCheckResult, ShoppingListItem } from '../types';
 import { formatBRLInput, formatQty, parseBRLInput } from '../utils/format';
+import { buildUnitStepMap, getUnitStep } from '../utils/units';
 
 export const NewListScreen: React.FC = () => {
   const {
@@ -73,13 +74,7 @@ export const NewListScreen: React.FC = () => {
     setActiveCategory('Todas');
   }, [editingList, products.length]);
 
-  const unitStepByAbbr = useMemo(() => {
-    const map = new Map<string, number>();
-    units.forEach((u) => {
-      map.set(u.abbr.toLowerCase(), u.mode.startsWith('Fracionada') ? 0.5 : 1);
-    });
-    return map;
-  }, [units]);
+  const unitStepByAbbr = useMemo(() => buildUnitStepMap(units), [units]);
 
   const selectedCount = Object.keys(selectedMap).length;
 
@@ -108,7 +103,7 @@ export const NewListScreen: React.FC = () => {
   };
 
   const adjustQty = (id: number, unitAbbr: string, direction: 1 | -1) => {
-    const step = unitStepByAbbr.get(unitAbbr.toLowerCase()) ?? 1;
+    const step = getUnitStep(unitAbbr, unitStepByAbbr);
     setSelectedMap((prev) => {
       const current = prev[id] ?? 1;
       const nextQty = Math.max(step, Number((current + direction * step).toFixed(2)));

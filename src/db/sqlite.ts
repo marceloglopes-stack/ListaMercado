@@ -1,5 +1,4 @@
-import initSqlJsInline from 'sql.js/dist/sql-wasm-inline.js';
-import type { BindParams, Database, SqlJsStatic } from 'sql.js';
+import type { Database } from 'sql.js';
 import { APP_VERSION } from '../config/appInfo';
 import {
   INITIAL_CATEGORIES,
@@ -26,444 +25,52 @@ import type {
   UnitCountingMode,
   UnitOfMeasure,
 } from '../types';
+import { isAutoBackupEnabled, saveAutoBackupSnapshot } from '../utils/autoBackup';
 import { formatISOToBR } from '../utils/format';
 import {
-  isAutoBackupEnabled,
-  saveAutoBackupSnapshot,
-} from '../utils/autoBackup';
+  buildBackupPayload,
+  exportSQLiteBytes,
+  parseBackupFileData,
+  resolveExportDependencies,
+  restoreBackupIntoDb,
+} from './backup';
+import {
+  ALL_BACKUP_SECTIONS,
+  DEMO_STORAGE_KEY,
+  DatabaseLoadError,
+  INSTALLED_STORAGE_KEY,
+  base64ToUint8,
+  execStmt,
+  getSqlModule,
+  isStandaloneMode,
+  normalizeBudget,
+  queryAll,
+  queryOne,
+  runInTransaction,
+  uint8ToBase64,
+} from './core';
+import {
+  SCHEMA_SQL,
+  ensureSchemaColumns,
+  seedSnapshotIntoDb,
+  tryLoadLegacySnapshot,
+  type SnapshotData,
+} from './schema';
 
-export const ALL_BACKUP_SECTIONS: BackupSectionKey[] = [
-  'categories',
-  'units',
-  'payments',
-  'products',
-  'lists',
-  'purchases',
-];
-
-export class DatabaseLoadError extends Error {
-  readonly rawBase64: string;
-  readonly isInstalled: boolean;
-
-  constructor(message: string, rawBase64: string, isInstalled: boolean) {
-    super(message);
-    this.name = 'DatabaseLoadError';
-    this.rawBase64 = rawBase64;
-    this.isInstalled = isInstalled;
-  }
-}
-
-export const DEMO_STORAGE_KEY = 'feirafacil_sqlite_v1';
-export const SQLITE_STORAGE_KEY = DEMO_STORAGE_KEY;
-export const INSTALLED_STORAGE_KEY = 'mercado_em_dia_installed_sqlite_v1';
-const LEGACY_STORAGE_KEY = 'feirafacil_state_v1';
-
-export function isStandaloneMode(): boolean {
-  if (typeof window === 'undefined') return false;
-  return (
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.matchMedia('(display-mode: minimal-ui)').matches ||
-    window.matchMedia('(display-mode: fullscreen)').matches ||
-    (window.navigator as unknown as { standalone?: boolean }).standalone === true
-  );
-}
-
-let sqlModulePromise: Promise<SqlJsStatic> | null = null;
-
-async function getSqlModule(): Promise<SqlJsStatic> {
-  if (!sqlModulePromise) {
-    sqlModulePromise = initSqlJsInline();
-  }
-  return sqlModulePromise;
-}
-
-function uint8ToBase64(bytes: Uint8Array): string {
-  const chunkSize = 0x8000;
-  const parts: string[] = [];
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    const slice = bytes.subarray(i, i + chunkSize);
-    parts.push(String.fromCharCode.apply(null, Array.from(slice)));
-  }
-  return btoa(parts.join(''));
-}
-
-export function base64ToUint8(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-const SCHEMA_SQL = `
-PRAGMA foreign_keys = ON;
-
-CREATE TABLE IF NOT EXISTS categories (
-  id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  icon TEXT NOT NULL,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  default_collapsed INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS units (
-  id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  abbr TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  mode TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS payment_methods (
-  id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  detail TEXT NOT NULL,
-  type TEXT NOT NULL,
-  icon TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS products (
-  id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL,
-  brand TEXT,
-  category_id INTEGER NOT NULL,
-  unit_id INTEGER NOT NULL,
-  FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT,
-  FOREIGN KEY (unit_id) REFERENCES units(id) ON DELETE RESTRICT
-);
-
-CREATE TABLE IF NOT EXISTS shopping_lists (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  store TEXT NOT NULL,
-  updated TEXT NOT NULL,
-  budget REAL,
-  sort_order INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS shopping_list_items (
-  list_id TEXT NOT NULL,
-  product_id INTEGER NOT NULL,
-  qty REAL NOT NULL,
-  price REAL NOT NULL DEFAULT 0,
-  checked INTEGER NOT NULL DEFAULT 0,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (list_id, product_id),
-  FOREIGN KEY (list_id) REFERENCES shopping_lists(id) ON DELETE CASCADE,
-  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
-);
-
-CREATE TABLE IF NOT EXISTS purchases (
-  id INTEGER PRIMARY KEY,
-  store TEXT NOT NULL,
-  date_iso TEXT NOT NULL,
-  date_br TEXT NOT NULL,
-  payment_name TEXT NOT NULL,
-  payment_id INTEGER,
-  payment_icon TEXT NOT NULL,
-  total REAL NOT NULL,
-  budget REAL,
-  list_name TEXT,
-  FOREIGN KEY (payment_id) REFERENCES payment_methods(id) ON DELETE RESTRICT
-);
-
-CREATE TABLE IF NOT EXISTS purchase_items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  purchase_id INTEGER NOT NULL,
-  name TEXT NOT NULL,
-  subtotal REAL NOT NULL,
-  FOREIGN KEY (purchase_id) REFERENCES purchases(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS app_meta (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
-);
-`;
-
-function ensureSchemaColumns(db: Database): void {
-  const categoryCols = queryAll<{ name: string }>(db, 'PRAGMA table_info(categories)').map(
-    (c) => String(c.name)
-  );
-  if (categoryCols.length > 0 && !categoryCols.includes('sort_order')) {
-    db.run('ALTER TABLE categories ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0;');
-    const existingCats = queryAll<{ id: number }>(db, 'SELECT id FROM categories ORDER BY id ASC');
-    existingCats.forEach((cat, idx) => {
-      execStmt(db, 'UPDATE categories SET sort_order = ? WHERE id = ?', [idx, cat.id]);
-    });
-  }
-  if (categoryCols.length > 0 && !categoryCols.includes('default_collapsed')) {
-    db.run('ALTER TABLE categories ADD COLUMN default_collapsed INTEGER NOT NULL DEFAULT 0;');
-  }
-
-  const listCols = queryAll<{ name: string }>(db, 'PRAGMA table_info(shopping_lists)').map(
-    (c) => String(c.name)
-  );
-  if (listCols.length > 0 && !listCols.includes('budget')) {
-    db.run('ALTER TABLE shopping_lists ADD COLUMN budget REAL;');
-  }
-
-  const purchaseCols = queryAll<{ name: string }>(db, 'PRAGMA table_info(purchases)').map(
-    (c) => String(c.name)
-  );
-  if (purchaseCols.length > 0 && !purchaseCols.includes('budget')) {
-    db.run('ALTER TABLE purchases ADD COLUMN budget REAL;');
-  }
-  if (purchaseCols.length > 0 && !purchaseCols.includes('list_name')) {
-    db.run('ALTER TABLE purchases ADD COLUMN list_name TEXT;');
-  }
-}
-
-function normalizeBudget(budget?: number | null): number | null {
-  if (budget === undefined || budget === null || !Number.isFinite(budget) || budget <= 0) {
-    return null;
-  }
-  return Number(budget.toFixed(2));
-}
-
-function queryAll<T extends Record<string, unknown>>(
-  db: Database,
-  sql: string,
-  params?: BindParams
-): T[] {
-  const stmt = db.prepare(sql);
-  if (params !== undefined) {
-    stmt.bind(params);
-  }
-  const rows: T[] = [];
-  while (stmt.step()) {
-    rows.push(stmt.getAsObject() as T);
-  }
-  stmt.free();
-  return rows;
-}
-
-function queryOne<T extends Record<string, unknown>>(
-  db: Database,
-  sql: string,
-  params?: BindParams
-): T | undefined {
-  const rows = queryAll<T>(db, sql, params);
-  return rows[0];
-}
-
-function execStmt(db: Database, sql: string, params?: BindParams): void {
-  const stmt = db.prepare(sql);
-  stmt.run(params);
-  stmt.free();
-}
-
-function runInTransaction(db: Database, fn: () => void): void {
-  db.run('BEGIN TRANSACTION;');
-  try {
-    fn();
-    db.run('COMMIT;');
-  } catch (err) {
-    try {
-      db.run('ROLLBACK;');
-    } catch {
-      // Ignore rollback failure
-    }
-    throw err;
-  }
-}
-
-interface SnapshotData {
-  categories: Category[];
-  units: UnitOfMeasure[];
-  payments: PaymentMethod[];
-  products: Product[];
-  lists: ShoppingList[];
-  purchases: PurchaseRecord[];
-  activeListId: string;
-}
-
-function seedSnapshotIntoDb(db: Database, snapshot: SnapshotData): void {
-  runInTransaction(db, () => {
-    const categoryIdByName = new Map<string, number>();
-    snapshot.categories.forEach((cat, idx) => {
-      execStmt(
-        db,
-        'INSERT OR IGNORE INTO categories (id, name, icon, sort_order, default_collapsed) VALUES (?, ?, ?, ?, ?)',
-        [
-          cat.id,
-          cat.name.trim(),
-          cat.icon,
-          cat.sortOrder ?? idx,
-          cat.defaultCollapsed ? 1 : 0,
-        ]
-      );
-      categoryIdByName.set(cat.name.trim().toLowerCase(), cat.id);
-    });
-
-    const unitIdByAbbr = new Map<string, number>();
-    for (const u of snapshot.units) {
-      execStmt(
-        db,
-        'INSERT OR IGNORE INTO units (id, name, abbr, mode) VALUES (?, ?, ?, ?)',
-        [u.id, u.name.trim(), u.abbr.trim(), u.mode]
-      );
-      unitIdByAbbr.set(u.abbr.trim().toLowerCase(), u.id);
-    }
-
-    const paymentIdByName = new Map<string, number>();
-    for (const p of snapshot.payments) {
-      execStmt(
-        db,
-        'INSERT OR IGNORE INTO payment_methods (id, name, detail, type, icon) VALUES (?, ?, ?, ?, ?)',
-        [p.id, p.name.trim(), p.detail.trim(), p.type, p.icon]
-      );
-      paymentIdByName.set(p.name.trim().toLowerCase(), p.id);
-    }
-
-    const fallbackCatId = snapshot.categories[0]?.id ?? 1;
-    const fallbackUnitId = snapshot.units[0]?.id ?? 1;
-    const knownProductIds = new Set<number>();
-
-    for (const prod of snapshot.products) {
-      let catId = categoryIdByName.get(prod.category.trim().toLowerCase());
-      if (catId === undefined) {
-        catId = fallbackCatId;
-      }
-      let unitId = unitIdByAbbr.get(prod.unit.trim().toLowerCase());
-      if (unitId === undefined) {
-        // Handle legacy unit text like "pct 5 kg" by creating or mapping to fallback
-        const cleanAbbr = prod.unit.trim();
-        if (cleanAbbr) {
-          const nextUnitId =
-            (queryOne<{ m: number }>(db, 'SELECT COALESCE(MAX(id), 0) AS m FROM units')?.m ?? 0) + 1;
-          execStmt(
-            db,
-            'INSERT OR IGNORE INTO units (id, name, abbr, mode) VALUES (?, ?, ?, ?)',
-            [nextUnitId, cleanAbbr, cleanAbbr, 'Inteira (1, 2, 3)']
-          );
-          const created = queryOne<{ id: number }>(
-            db,
-            'SELECT id FROM units WHERE abbr = ? COLLATE NOCASE',
-            [cleanAbbr]
-          );
-          unitId = created?.id ?? fallbackUnitId;
-          unitIdByAbbr.set(cleanAbbr.toLowerCase(), unitId);
-        } else {
-          unitId = fallbackUnitId;
-        }
-      }
-
-      execStmt(
-        db,
-        'INSERT OR IGNORE INTO products (id, name, brand, category_id, unit_id) VALUES (?, ?, ?, ?, ?)',
-        [prod.id, prod.name.trim(), prod.brand?.trim() || null, catId, unitId]
-      );
-      knownProductIds.add(prod.id);
-    }
-
-    snapshot.lists.forEach((list, listIdx) => {
-      execStmt(
-        db,
-        'INSERT OR IGNORE INTO shopping_lists (id, name, store, updated, budget, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
-        [list.id, list.name.trim(), list.store.trim(), list.updated, normalizeBudget(list.budget), listIdx]
-      );
-
-      list.items.forEach((item, itemIdx) => {
-        if (!knownProductIds.has(item.id)) {
-          let catId = categoryIdByName.get(item.category.trim().toLowerCase()) ?? fallbackCatId;
-          let unitId = unitIdByAbbr.get(item.unit.trim().toLowerCase()) ?? fallbackUnitId;
-          execStmt(
-            db,
-            'INSERT OR IGNORE INTO products (id, name, brand, category_id, unit_id) VALUES (?, ?, ?, ?, ?)',
-            [item.id, item.name.trim(), null, catId, unitId]
-          );
-          knownProductIds.add(item.id);
-        }
-
-        execStmt(
-          db,
-          `INSERT OR IGNORE INTO shopping_list_items
-           (list_id, product_id, qty, price, checked, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-          [list.id, item.id, item.qty, item.price, item.checked ? 1 : 0, itemIdx]
-        );
-      });
-    });
-
-    for (const pur of snapshot.purchases) {
-      const matchedPaymentId =
-        pur.paymentId ?? paymentIdByName.get(pur.payment.trim().toLowerCase()) ?? null;
-      const validPaymentId =
-        matchedPaymentId !== null &&
-        queryOne<{ id: number }>(db, 'SELECT id FROM payment_methods WHERE id = ?', [matchedPaymentId])
-          ? matchedPaymentId
-          : null;
-
-      execStmt(
-        db,
-        `INSERT OR IGNORE INTO purchases
-         (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total, budget, list_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          pur.id,
-          pur.store.trim(),
-          pur.dateISO,
-          pur.date || formatISOToBR(pur.dateISO),
-          pur.payment.trim(),
-          validPaymentId,
-          pur.paymentIcon,
-          pur.total,
-          normalizeBudget(pur.budget),
-          pur.listName?.trim() || null,
-        ]
-      );
-
-      for (const item of pur.items) {
-        execStmt(
-          db,
-          'INSERT INTO purchase_items (purchase_id, name, subtotal) VALUES (?, ?, ?)',
-          [pur.id, item.name, item.subtotal]
-        );
-      }
-    }
-
-    execStmt(
-      db,
-      "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('activeListId', ?)",
-      [snapshot.activeListId || snapshot.lists[0]?.id || '']
-    );
-  });
-}
-
-function tryLoadLegacySnapshot(): SnapshotData | null {
-  try {
-    const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<SnapshotData>;
-    if (
-      Array.isArray(parsed.lists) &&
-      Array.isArray(parsed.products) &&
-      Array.isArray(parsed.categories) &&
-      Array.isArray(parsed.units) &&
-      Array.isArray(parsed.payments) &&
-      Array.isArray(parsed.purchases)
-    ) {
-      return {
-        categories: parsed.categories,
-        units: parsed.units,
-        payments: parsed.payments,
-        products: parsed.products,
-        lists: parsed.lists,
-        purchases: parsed.purchases,
-        activeListId: parsed.activeListId || parsed.lists[0]?.id || '',
-      };
-    }
-  } catch {
-    // Ignore malformed legacy state
-  }
-  return null;
-}
+export {
+  ALL_BACKUP_SECTIONS,
+  DEMO_STORAGE_KEY,
+  DatabaseLoadError,
+  INSTALLED_STORAGE_KEY,
+  base64ToUint8,
+  isStandaloneMode,
+};
 
 export class FeiraFacilDB {
   private db: Database;
   private readonly storageKey: string;
   private readonly installedMode: boolean;
+  private persistError: string | null = null;
 
   private constructor(db: Database, storageKey: string, installedMode: boolean) {
     this.db = db;
@@ -492,7 +99,6 @@ export class FeiraFacilDB {
         const instance = new FeiraFacilDB(db, storageKey, isInstalled);
 
         if (previousVersion !== APP_VERSION) {
-          // Automatically snapshot existing data when a new app version opens it
           if (isAutoBackupEnabled(isInstalled)) {
             try {
               instance.captureSnapshot('update', {
@@ -526,7 +132,6 @@ export class FeiraFacilDB {
     db.run(SCHEMA_SQL);
 
     if (isInstalled) {
-      // Fresh clean database for installed app (never seed demo examples)
       execStmt(
         db,
         "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('activeListId', '')"
@@ -601,6 +206,14 @@ export class FeiraFacilDB {
     return this.installedMode ? 'installed' : 'demo';
   }
 
+  getPersistError(): string | null {
+    return this.persistError;
+  }
+
+  clearPersistError(): void {
+    this.persistError = null;
+  }
+
   captureSnapshot(
     reason: AutoBackupReason,
     options?: { previousVersion?: string }
@@ -609,13 +222,17 @@ export class FeiraFacilDB {
     return saveAutoBackupSnapshot(this.installedMode, payload, reason, options);
   }
 
-  persist(): void {
+  persist(): boolean {
     try {
       const data = this.db.export();
       const b64 = uint8ToBase64(data);
       localStorage.setItem(this.storageKey, b64);
+      this.persistError = null;
+      return true;
     } catch {
-      // Ignore storage quota errors
+      this.persistError =
+        'Armazenamento local cheio: suas últimas alterações podem não ter sido salvas. Baixe um backup (.json) em Segurança e libere espaço no dispositivo.';
+      return false;
     }
   }
 
@@ -623,6 +240,17 @@ export class FeiraFacilDB {
     const raw = localStorage.getItem(this.storageKey) || '';
     const bytes = Math.floor((raw.length * 3) / 4);
     return { sizeKB: Math.max(1, Math.round(bytes / 1024)) };
+  }
+
+  private getNextId(table: 'categories' | 'units' | 'payment_methods' | 'products'): number {
+    return (
+      (queryOne<{ m: number }>(this.db, `SELECT COALESCE(MAX(id), 0) AS m FROM ${table}`)?.m ??
+        0) + 1
+    );
+  }
+
+  private touchListUpdated(listId: string, label = 'Atualizada agora'): void {
+    execStmt(this.db, 'UPDATE shopping_lists SET updated = ? WHERE id = ?', [label, listId]);
   }
 
   /* ==================== READS ==================== */
@@ -854,8 +482,7 @@ export class FeiraFacilDB {
       throw new Error(`Já existe uma categoria chamada "${name}".`);
     }
 
-    const nextId =
-      (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM categories')?.m ?? 0) + 1;
+    const nextId = this.getNextId('categories');
     const nextOrder =
       (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(sort_order), -1) AS m FROM categories')?.m ?? -1) + 1;
     execStmt(
@@ -974,22 +601,20 @@ export class FeiraFacilDB {
   }
 
   reassignAndDeleteCategory(id: number, targetCategoryId?: number): void {
-    const linked = queryOne<{ c: number }>(
-      this.db,
-      'SELECT COUNT(*) AS c FROM products WHERE category_id = ?',
-      [id]
-    )?.c ?? 0;
+    const linked =
+      queryOne<{ c: number }>(this.db, 'SELECT COUNT(*) AS c FROM products WHERE category_id = ?', [
+        id,
+      ])?.c ?? 0;
 
     runInTransaction(this.db, () => {
       if (linked > 0) {
         if (!targetCategoryId || targetCategoryId === id) {
           throw new Error('Selecione uma categoria de destino válida.');
         }
-        execStmt(
-          this.db,
-          'UPDATE products SET category_id = ? WHERE category_id = ?',
-          [targetCategoryId, id]
-        );
+        execStmt(this.db, 'UPDATE products SET category_id = ? WHERE category_id = ?', [
+          targetCategoryId,
+          id,
+        ]);
       }
       execStmt(this.db, 'DELETE FROM categories WHERE id = ?', [id]);
     });
@@ -1012,12 +637,10 @@ export class FeiraFacilDB {
       throw new Error('Já existe uma unidade com esse nome ou sigla.');
     }
 
-    const nextId =
-      (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM units')?.m ?? 0) + 1;
     execStmt(
       this.db,
       'INSERT INTO units (id, name, abbr, mode) VALUES (?, ?, ?, ?)',
-      [nextId, name, abbr, params.mode]
+      [this.getNextId('units'), name, abbr, params.mode]
     );
     this.persist();
   }
@@ -1036,11 +659,12 @@ export class FeiraFacilDB {
       throw new Error('Já existe outra unidade com esse nome ou sigla.');
     }
 
-    execStmt(
-      this.db,
-      'UPDATE units SET name = ?, abbr = ?, mode = ? WHERE id = ?',
-      [name, abbr, params.mode, id]
-    );
+    execStmt(this.db, 'UPDATE units SET name = ?, abbr = ?, mode = ? WHERE id = ?', [
+      name,
+      abbr,
+      params.mode,
+      id,
+    ]);
     this.persist();
   }
 
@@ -1050,15 +674,13 @@ export class FeiraFacilDB {
       'SELECT name FROM products WHERE unit_id = ? ORDER BY name ASC',
       [id]
     );
-    const totalUnits =
-      queryOne<{ c: number }>(this.db, 'SELECT COUNT(*) AS c FROM units')?.c ?? 0;
+    const totalUnits = queryOne<{ c: number }>(this.db, 'SELECT COUNT(*) AS c FROM units')?.c ?? 0;
 
     if (linkedProducts.length === 0) {
       if (totalUnits <= 1) {
         return {
           canDeleteDirectly: false,
-          blockingReason:
-            'É necessário manter pelo menos uma unidade de medida cadastrada.',
+          blockingReason: 'É necessário manter pelo menos uma unidade de medida cadastrada.',
           affectedCount: 0,
           affectedLabels: [],
         };
@@ -1093,22 +715,17 @@ export class FeiraFacilDB {
   }
 
   reassignAndDeleteUnit(id: number, targetUnitId?: number): void {
-    const linked = queryOne<{ c: number }>(
-      this.db,
-      'SELECT COUNT(*) AS c FROM products WHERE unit_id = ?',
-      [id]
-    )?.c ?? 0;
+    const linked =
+      queryOne<{ c: number }>(this.db, 'SELECT COUNT(*) AS c FROM products WHERE unit_id = ?', [
+        id,
+      ])?.c ?? 0;
 
     runInTransaction(this.db, () => {
       if (linked > 0) {
         if (!targetUnitId || targetUnitId === id) {
           throw new Error('Selecione uma unidade de destino válida.');
         }
-        execStmt(
-          this.db,
-          'UPDATE products SET unit_id = ? WHERE unit_id = ?',
-          [targetUnitId, id]
-        );
+        execStmt(this.db, 'UPDATE products SET unit_id = ? WHERE unit_id = ?', [targetUnitId, id]);
       }
       execStmt(this.db, 'DELETE FROM units WHERE id = ?', [id]);
     });
@@ -1130,12 +747,10 @@ export class FeiraFacilDB {
       throw new Error(`Já existe uma forma de pagamento chamada "${name}".`);
     }
 
-    const nextId =
-      (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM payment_methods')?.m ?? 0) + 1;
     execStmt(
       this.db,
       'INSERT INTO payment_methods (id, name, detail, type, icon) VALUES (?, ?, ?, ?, ?)',
-      [nextId, name, params.detail.trim() || params.type, params.type, params.icon]
+      [this.getNextId('payment_methods'), name, params.detail.trim() || params.type, params.type, params.icon]
     );
     this.persist();
   }
@@ -1162,7 +777,6 @@ export class FeiraFacilDB {
         'UPDATE payment_methods SET name = ?, detail = ?, type = ?, icon = ? WHERE id = ?',
         [name, params.detail.trim() || params.type, params.type, params.icon, id]
       );
-      // Keep historical purchase display aligned when renamed
       execStmt(
         this.db,
         'UPDATE purchases SET payment_name = ?, payment_icon = ? WHERE payment_id = ?',
@@ -1262,8 +876,7 @@ export class FeiraFacilDB {
       params.unit
     );
 
-    const nextId =
-      (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM products')?.m ?? 0) + 1;
+    const nextId = this.getNextId('products');
     const brand = params.brand?.trim() || null;
     execStmt(
       this.db,
@@ -1457,20 +1070,19 @@ export class FeiraFacilDB {
   }
 
   updateListStore(listId: string, store: string): void {
-    execStmt(
-      this.db,
-      'UPDATE shopping_lists SET store = ? WHERE id = ?',
-      [store.trim() || 'Supermercado', listId]
-    );
+    execStmt(this.db, 'UPDATE shopping_lists SET store = ? WHERE id = ?', [
+      store.trim() || 'Supermercado',
+      listId,
+    ]);
     this.persist();
   }
 
   updateListBudget(listId: string, budget?: number): void {
-    execStmt(
-      this.db,
-      'UPDATE shopping_lists SET budget = ?, updated = ? WHERE id = ?',
-      [normalizeBudget(budget), 'Atualizada agora', listId]
-    );
+    execStmt(this.db, 'UPDATE shopping_lists SET budget = ?, updated = ? WHERE id = ?', [
+      normalizeBudget(budget),
+      'Atualizada agora',
+      listId,
+    ]);
     this.persist();
   }
 
@@ -1499,8 +1111,7 @@ export class FeiraFacilDB {
   deleteListCascade(listId: string): void {
     runInTransaction(this.db, () => {
       execStmt(this.db, 'DELETE FROM shopping_lists WHERE id = ?', [listId]);
-      const currentActive = this.getActiveListId();
-      if (currentActive === listId) {
+      if (this.getActiveListId() === listId) {
         const nextList = queryOne<{ id: string }>(
           this.db,
           'SELECT id FROM shopping_lists ORDER BY sort_order ASC, rowid DESC LIMIT 1'
@@ -1537,11 +1148,7 @@ export class FeiraFacilDB {
          VALUES (?, ?, ?, 0, 0, ?)`,
         [listId, product.id, qty, minOrder - 1]
       );
-      execStmt(
-        this.db,
-        'UPDATE shopping_lists SET updated = ? WHERE id = ?',
-        ['Atualizada agora', listId]
-      );
+      this.touchListUpdated(listId);
     });
     this.persist();
   }
@@ -1553,11 +1160,7 @@ export class FeiraFacilDB {
         'DELETE FROM shopping_list_items WHERE list_id = ? AND product_id = ?',
         [listId, itemId]
       );
-      execStmt(
-        this.db,
-        'UPDATE shopping_lists SET updated = ? WHERE id = ?',
-        ['Atualizada agora', listId]
-      );
+      this.touchListUpdated(listId);
     });
     this.persist();
   }
@@ -1569,11 +1172,7 @@ export class FeiraFacilDB {
         'UPDATE shopping_list_items SET qty = ? WHERE list_id = ? AND product_id = ?',
         [qty, listId, itemId]
       );
-      execStmt(
-        this.db,
-        'UPDATE shopping_lists SET updated = ? WHERE id = ?',
-        ['Atualizada agora', listId]
-      );
+      this.touchListUpdated(listId);
     });
     this.persist();
   }
@@ -1598,11 +1197,7 @@ export class FeiraFacilDB {
          WHERE list_id = ? AND product_id = ?`,
         [qty, price, listId, itemId]
       );
-      execStmt(
-        this.db,
-        'UPDATE shopping_lists SET updated = ? WHERE id = ?',
-        ['Atualizada agora', listId]
-      );
+      this.touchListUpdated(listId);
     });
     this.persist();
   }
@@ -1649,16 +1244,10 @@ export class FeiraFacilDB {
         );
       }
 
-      execStmt(
-        this.db,
-        'UPDATE shopping_list_items SET checked = 0 WHERE list_id = ?',
-        [params.listId]
-      );
-      execStmt(
-        this.db,
-        'UPDATE shopping_lists SET updated = ? WHERE id = ?',
-        ['Compra concluída', params.listId]
-      );
+      execStmt(this.db, 'UPDATE shopping_list_items SET checked = 0 WHERE list_id = ?', [
+        params.listId,
+      ]);
+      this.touchListUpdated(params.listId, 'Compra concluída');
     });
     this.persist();
   }
@@ -1674,282 +1263,19 @@ export class FeiraFacilDB {
   /* ==================== SELECTIVE BACKUP & RESTORE ==================== */
 
   static resolveExportDependencies(sections: BackupSectionKey[]): BackupSectionKey[] {
-    const set = new Set<BackupSectionKey>(sections);
-    if (set.has('lists')) {
-      set.add('products');
-    }
-    if (set.has('products')) {
-      set.add('categories');
-      set.add('units');
-    }
-    return Array.from(set);
+    return resolveExportDependencies(sections);
   }
 
   buildBackupPayload(requestedSections: BackupSectionKey[]): BackupPayload {
-    const sections = FeiraFacilDB.resolveExportDependencies(requestedSections);
-    const data: BackupPayload['data'] = {};
-
-    if (sections.includes('categories')) data.categories = this.getAllCategories();
-    if (sections.includes('units')) data.units = this.getAllUnits();
-    if (sections.includes('payments')) data.payments = this.getAllPayments();
-    if (sections.includes('products')) data.products = this.getAllProducts();
-    if (sections.includes('lists')) data.lists = this.getAllLists();
-    if (sections.includes('purchases')) data.purchases = this.getAllPurchases();
-
-    return {
-      app: 'Mercado em Dia',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      sections,
-      data,
-    };
+    return buildBackupPayload(this, requestedSections);
   }
 
   async exportBackupSQLite(requestedSections: BackupSectionKey[]): Promise<Uint8Array> {
-    const SQL = await getSqlModule();
-    const payload = this.buildBackupPayload(requestedSections);
-    const exportDb = new SQL.Database();
-    exportDb.run(SCHEMA_SQL);
-
-    runInTransaction(exportDb, () => {
-      if (payload.data.categories) {
-        payload.data.categories.forEach((c, idx) => {
-          execStmt(
-            exportDb,
-            'INSERT INTO categories (id, name, icon, sort_order, default_collapsed) VALUES (?, ?, ?, ?, ?)',
-            [c.id, c.name, c.icon, c.sortOrder ?? idx, c.defaultCollapsed ? 1 : 0]
-          );
-        });
-      }
-      if (payload.data.units) {
-        for (const u of payload.data.units) {
-          execStmt(
-            exportDb,
-            'INSERT INTO units (id, name, abbr, mode) VALUES (?, ?, ?, ?)',
-            [u.id, u.name, u.abbr, u.mode]
-          );
-        }
-      }
-      if (payload.data.payments) {
-        for (const p of payload.data.payments) {
-          execStmt(
-            exportDb,
-            'INSERT INTO payment_methods (id, name, detail, type, icon) VALUES (?, ?, ?, ?, ?)',
-            [p.id, p.name, p.detail, p.type, p.icon]
-          );
-        }
-      }
-      if (payload.data.products) {
-        const catMap = new Map(
-          (payload.data.categories ?? []).map((c) => [c.name.toLowerCase(), c.id])
-        );
-        const unitMap = new Map(
-          (payload.data.units ?? []).map((u) => [u.abbr.toLowerCase(), u.id])
-        );
-        for (const prod of payload.data.products) {
-          const catId = catMap.get(prod.category.toLowerCase()) ?? 1;
-          const unitId = unitMap.get(prod.unit.toLowerCase()) ?? 1;
-          execStmt(
-            exportDb,
-            'INSERT INTO products (id, name, brand, category_id, unit_id) VALUES (?, ?, ?, ?, ?)',
-            [prod.id, prod.name, prod.brand || null, catId, unitId]
-          );
-        }
-      }
-      if (payload.data.lists) {
-        payload.data.lists.forEach((l, listIdx) => {
-          execStmt(
-            exportDb,
-            'INSERT INTO shopping_lists (id, name, store, updated, budget, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
-            [l.id, l.name, l.store, l.updated, normalizeBudget(l.budget), listIdx]
-          );
-          l.items.forEach((item, itemIdx) => {
-            execStmt(
-              exportDb,
-              `INSERT INTO shopping_list_items
-               (list_id, product_id, qty, price, checked, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?)`,
-              [l.id, item.id, item.qty, item.price, item.checked ? 1 : 0, itemIdx]
-            );
-          });
-        });
-      }
-      if (payload.data.purchases) {
-        const hasPayments = Boolean(payload.data.payments?.length);
-        for (const pur of payload.data.purchases) {
-          const validPaymentId =
-            hasPayments &&
-            pur.paymentId !== undefined &&
-            payload.data.payments!.some((pm) => pm.id === pur.paymentId)
-              ? pur.paymentId
-              : null;
-          execStmt(
-            exportDb,
-            `INSERT INTO purchases
-             (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total, budget, list_name)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              pur.id,
-              pur.store,
-              pur.dateISO,
-              pur.date,
-              pur.payment,
-              validPaymentId,
-              pur.paymentIcon,
-              pur.total,
-              normalizeBudget(pur.budget),
-              pur.listName?.trim() || null,
-            ]
-          );
-          for (const item of pur.items) {
-            execStmt(
-              exportDb,
-              'INSERT INTO purchase_items (purchase_id, name, subtotal) VALUES (?, ?, ?)',
-              [pur.id, item.name, item.subtotal]
-            );
-          }
-        }
-      }
-
-      execStmt(
-        exportDb,
-        "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('backup_sections', ?)",
-        [JSON.stringify(payload.sections)]
-      );
-    });
-
-    const bytes = exportDb.export();
-    exportDb.close();
-    return bytes;
+    return exportSQLiteBytes(this, requestedSections);
   }
 
   async parseBackupFile(file: File): Promise<{ format: 'json' | 'sqlite'; payload: BackupPayload }> {
-    const fileName = file.name.toLowerCase();
-
-    if (fileName.endsWith('.json')) {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as Partial<BackupPayload>;
-      if (!parsed || typeof parsed !== 'object' || !parsed.data || typeof parsed.data !== 'object') {
-        throw new Error('Arquivo JSON inválido: estrutura de backup Mercado em Dia não reconhecida.');
-      }
-      const sections: BackupSectionKey[] = [];
-      const data: BackupPayload['data'] = {};
-
-      if (Array.isArray(parsed.data.categories)) {
-        sections.push('categories');
-        data.categories = parsed.data.categories;
-      }
-      if (Array.isArray(parsed.data.units)) {
-        sections.push('units');
-        data.units = parsed.data.units;
-      }
-      if (Array.isArray(parsed.data.payments)) {
-        sections.push('payments');
-        data.payments = parsed.data.payments;
-      }
-      if (Array.isArray(parsed.data.products)) {
-        sections.push('products');
-        data.products = parsed.data.products;
-      }
-      if (Array.isArray(parsed.data.lists)) {
-        sections.push('lists');
-        data.lists = parsed.data.lists;
-      }
-      if (Array.isArray(parsed.data.purchases)) {
-        sections.push('purchases');
-        data.purchases = parsed.data.purchases;
-      }
-
-      if (sections.length === 0) {
-        throw new Error('O arquivo JSON não contém nenhum conjunto de dados válido.');
-      }
-
-      return {
-        format: 'json',
-        payload: {
-          app: 'Mercado em Dia',
-          version: Number(parsed.version ?? 1),
-          exportedAt: String(parsed.exportedAt ?? new Date().toISOString()),
-          sections,
-          data,
-        },
-      };
-    }
-
-    if (fileName.endsWith('.sqlite') || fileName.endsWith('.db')) {
-      const buffer = await file.arrayBuffer();
-      const bytes = new Uint8Array(buffer);
-      const SQL = await getSqlModule();
-      const tempDb = new SQL.Database(bytes);
-      try {
-        ensureSchemaColumns(tempDb);
-        const tempWrapper = new FeiraFacilDB(tempDb, this.storageKey, this.installedMode);
-        const metaRow = queryOne<{ value: string }>(
-          tempDb,
-          "SELECT value FROM app_meta WHERE key = 'backup_sections'"
-        );
-        const declaredSections = metaRow
-          ? (JSON.parse(metaRow.value) as BackupSectionKey[])
-          : null;
-
-        const categories = tempWrapper.getAllCategories();
-        const units = tempWrapper.getAllUnits();
-        const payments = tempWrapper.getAllPayments();
-        const products = tempWrapper.getAllProducts();
-        const lists = tempWrapper.getAllLists();
-        const purchases = tempWrapper.getAllPurchases();
-
-        const hasSection = (key: BackupSectionKey, len: number) =>
-          declaredSections ? declaredSections.includes(key) && len >= 0 : len > 0;
-
-        const sections: BackupSectionKey[] = [];
-        const data: BackupPayload['data'] = {};
-
-        if (hasSection('categories', categories.length)) {
-          sections.push('categories');
-          data.categories = categories;
-        }
-        if (hasSection('units', units.length)) {
-          sections.push('units');
-          data.units = units;
-        }
-        if (hasSection('payments', payments.length)) {
-          sections.push('payments');
-          data.payments = payments;
-        }
-        if (hasSection('products', products.length)) {
-          sections.push('products');
-          data.products = products;
-        }
-        if (hasSection('lists', lists.length)) {
-          sections.push('lists');
-          data.lists = lists;
-        }
-        if (hasSection('purchases', purchases.length)) {
-          sections.push('purchases');
-          data.purchases = purchases;
-        }
-
-        if (sections.length === 0) {
-          throw new Error('O banco SQLite selecionado não possui registros para restaurar.');
-        }
-
-        return {
-          format: 'sqlite',
-          payload: {
-            app: 'Mercado em Dia',
-            version: 1,
-            exportedAt: new Date().toISOString(),
-            sections,
-            data,
-          },
-        };
-      } finally {
-        tempDb.close();
-      }
-    }
-
-    throw new Error('Formato não suportado. Selecione um arquivo .json, .sqlite ou .db.');
+    return parseBackupFileData(file, (db) => new FeiraFacilDB(db, this.storageKey, this.installedMode));
   }
 
   restoreBackup(
@@ -1959,9 +1285,7 @@ export class FeiraFacilDB {
     options?: { skipPreRestoreSnapshot?: boolean }
   ): void {
     const selected = new Set<BackupSectionKey>(
-      FeiraFacilDB.resolveExportDependencies(requestedSections).filter((s) =>
-        payload.sections.includes(s)
-      )
+      resolveExportDependencies(requestedSections).filter((s) => payload.sections.includes(s))
     );
 
     if (selected.size === 0) {
@@ -1976,303 +1300,7 @@ export class FeiraFacilDB {
       }
     }
 
-    runInTransaction(this.db, () => {
-      // In replace mode, remove existing records in reverse foreign-key order
-      if (mode === 'replace') {
-        if (selected.has('purchases')) {
-          this.db.run('DELETE FROM purchase_items;');
-          this.db.run('DELETE FROM purchases;');
-        }
-        if (selected.has('lists')) {
-          this.db.run('DELETE FROM shopping_list_items;');
-          this.db.run('DELETE FROM shopping_lists;');
-        }
-        if (selected.has('products')) {
-          // If lists were not selected to be replaced, clear list items referencing removed products to keep FKs intact
-          this.db.run('DELETE FROM shopping_list_items;');
-          this.db.run('DELETE FROM products;');
-        }
-        if (selected.has('categories')) {
-          if (!selected.has('products')) {
-            this.db.run('DELETE FROM shopping_list_items;');
-            this.db.run('DELETE FROM products;');
-          }
-          this.db.run('DELETE FROM categories;');
-        }
-        if (selected.has('units')) {
-          if (!selected.has('products')) {
-            this.db.run('DELETE FROM shopping_list_items;');
-            this.db.run('DELETE FROM products;');
-          }
-          this.db.run('DELETE FROM units;');
-        }
-        if (selected.has('payments')) {
-          // Detach payment_id in historical purchases if purchases were not replaced
-          if (!selected.has('purchases')) {
-            this.db.run('UPDATE purchases SET payment_id = NULL;');
-          }
-          this.db.run('DELETE FROM payment_methods;');
-        }
-      }
-
-      // 1. Categories
-      if (selected.has('categories') && payload.data.categories) {
-        payload.data.categories.forEach((cat, idx) => {
-          const orderVal = cat.sortOrder ?? idx;
-          const collapsedVal = cat.defaultCollapsed ? 1 : 0;
-          const existingByName = queryOne<{ id: number }>(
-            this.db,
-            'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
-            [cat.name.trim()]
-          );
-          if (existingByName) {
-            execStmt(
-              this.db,
-              'UPDATE categories SET icon = ?, sort_order = ?, default_collapsed = ? WHERE id = ?',
-              [cat.icon, orderVal, collapsedVal, existingByName.id]
-            );
-          } else {
-            const existingById = queryOne<{ id: number }>(
-              this.db,
-              'SELECT id FROM categories WHERE id = ?',
-              [cat.id]
-            );
-            const targetId = existingById
-              ? (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM categories')?.m ?? 0) + 1
-              : cat.id;
-            execStmt(
-              this.db,
-              'INSERT INTO categories (id, name, icon, sort_order, default_collapsed) VALUES (?, ?, ?, ?, ?)',
-              [targetId, cat.name.trim(), cat.icon, orderVal, collapsedVal]
-            );
-          }
-        });
-      }
-
-      // 2. Units
-      if (selected.has('units') && payload.data.units) {
-        for (const u of payload.data.units) {
-          const existing = queryOne<{ id: number }>(
-            this.db,
-            'SELECT id FROM units WHERE abbr = ? COLLATE NOCASE OR name = ? COLLATE NOCASE',
-            [u.abbr.trim(), u.name.trim()]
-          );
-          if (existing) {
-            execStmt(
-              this.db,
-              'UPDATE units SET name = ?, abbr = ?, mode = ? WHERE id = ?',
-              [u.name.trim(), u.abbr.trim(), u.mode, existing.id]
-            );
-          } else {
-            const existingById = queryOne<{ id: number }>(
-              this.db,
-              'SELECT id FROM units WHERE id = ?',
-              [u.id]
-            );
-            const targetId = existingById
-              ? (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM units')?.m ?? 0) + 1
-              : u.id;
-            execStmt(
-              this.db,
-              'INSERT INTO units (id, name, abbr, mode) VALUES (?, ?, ?, ?)',
-              [targetId, u.name.trim(), u.abbr.trim(), u.mode]
-            );
-          }
-        }
-      }
-
-      // 3. Payment Methods
-      if (selected.has('payments') && payload.data.payments) {
-        for (const p of payload.data.payments) {
-          const existing = queryOne<{ id: number }>(
-            this.db,
-            'SELECT id FROM payment_methods WHERE name = ? COLLATE NOCASE',
-            [p.name.trim()]
-          );
-          if (existing) {
-            execStmt(
-              this.db,
-              'UPDATE payment_methods SET detail = ?, type = ?, icon = ? WHERE id = ?',
-              [p.detail.trim(), p.type, p.icon, existing.id]
-            );
-          } else {
-            const existingById = queryOne<{ id: number }>(
-              this.db,
-              'SELECT id FROM payment_methods WHERE id = ?',
-              [p.id]
-            );
-            const targetId = existingById
-              ? (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM payment_methods')?.m ?? 0) + 1
-              : p.id;
-            execStmt(
-              this.db,
-              'INSERT INTO payment_methods (id, name, detail, type, icon) VALUES (?, ?, ?, ?, ?)',
-              [targetId, p.name.trim(), p.detail.trim(), p.type, p.icon]
-            );
-          }
-        }
-      }
-
-      // 4. Products
-      const productRemap = new Map<number, number>();
-      if (selected.has('products') && payload.data.products) {
-        const fallbackCat = queryOne<{ id: number }>(
-          this.db,
-          'SELECT id FROM categories ORDER BY id ASC LIMIT 1'
-        );
-        const fallbackUnit = queryOne<{ id: number }>(
-          this.db,
-          'SELECT id FROM units ORDER BY id ASC LIMIT 1'
-        );
-
-        for (const prod of payload.data.products) {
-          const catRow =
-            queryOne<{ id: number }>(
-              this.db,
-              'SELECT id FROM categories WHERE name = ? COLLATE NOCASE',
-              [prod.category.trim()]
-            ) ?? fallbackCat;
-          const unitRow =
-            queryOne<{ id: number }>(
-              this.db,
-              'SELECT id FROM units WHERE abbr = ? COLLATE NOCASE',
-              [prod.unit.trim()]
-            ) ?? fallbackUnit;
-          if (!catRow || !unitRow) continue;
-
-          const existingById = queryOne<{ id: number }>(
-            this.db,
-            'SELECT id FROM products WHERE id = ?',
-            [prod.id]
-          );
-
-          if (mode === 'merge' && existingById) {
-            // Check if same name; if same name update, else insert with new ID and remap for lists
-            const sameName = queryOne<{ id: number }>(
-              this.db,
-              'SELECT id FROM products WHERE name = ? COLLATE NOCASE',
-              [prod.name.trim()]
-            );
-            if (sameName) {
-              execStmt(
-                this.db,
-                'UPDATE products SET brand = ?, category_id = ?, unit_id = ? WHERE id = ?',
-                [prod.brand?.trim() || null, catRow.id, unitRow.id, sameName.id]
-              );
-              productRemap.set(prod.id, Number(sameName.id));
-            } else {
-              const nextId =
-                (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM products')?.m ?? 0) + 1;
-              execStmt(
-                this.db,
-                'INSERT INTO products (id, name, brand, category_id, unit_id) VALUES (?, ?, ?, ?, ?)',
-                [nextId, prod.name.trim(), prod.brand?.trim() || null, catRow.id, unitRow.id]
-              );
-              productRemap.set(prod.id, nextId);
-            }
-          } else {
-            execStmt(
-              this.db,
-              'INSERT OR REPLACE INTO products (id, name, brand, category_id, unit_id) VALUES (?, ?, ?, ?, ?)',
-              [prod.id, prod.name.trim(), prod.brand?.trim() || null, catRow.id, unitRow.id]
-            );
-            productRemap.set(prod.id, prod.id);
-          }
-        }
-      }
-
-      // 5. Lists
-      if (selected.has('lists') && payload.data.lists) {
-        payload.data.lists.forEach((l, listIdx) => {
-          execStmt(
-            this.db,
-            `INSERT OR REPLACE INTO shopping_lists (id, name, store, updated, budget, sort_order)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [l.id, l.name.trim(), l.store.trim(), l.updated, normalizeBudget(l.budget), listIdx]
-          );
-          execStmt(this.db, 'DELETE FROM shopping_list_items WHERE list_id = ?', [l.id]);
-
-          l.items.forEach((item, itemIdx) => {
-            const targetProdId = productRemap.get(item.id) ?? item.id;
-            const prodExists = queryOne<{ id: number }>(
-              this.db,
-              'SELECT id FROM products WHERE id = ?',
-              [targetProdId]
-            );
-            if (!prodExists) return;
-
-            execStmt(
-              this.db,
-              `INSERT OR REPLACE INTO shopping_list_items
-               (list_id, product_id, qty, price, checked, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?)`,
-              [l.id, targetProdId, item.qty, item.price, item.checked ? 1 : 0, itemIdx]
-            );
-          });
-        });
-
-        const firstList = queryOne<{ id: string }>(
-          this.db,
-          'SELECT id FROM shopping_lists ORDER BY sort_order ASC, rowid DESC LIMIT 1'
-        );
-        if (firstList) {
-          execStmt(
-            this.db,
-            "INSERT OR REPLACE INTO app_meta (key, value) VALUES ('activeListId', ?)",
-            [firstList.id]
-          );
-        }
-      }
-
-      // 6. Purchases
-      if (selected.has('purchases') && payload.data.purchases) {
-        for (const pur of payload.data.purchases) {
-          const matchedPayment = queryOne<{ id: number }>(
-            this.db,
-            'SELECT id FROM payment_methods WHERE name = ? COLLATE NOCASE',
-            [pur.payment.trim()]
-          );
-          const existingPur = queryOne<{ id: number }>(
-            this.db,
-            'SELECT id FROM purchases WHERE id = ?',
-            [pur.id]
-          );
-
-          const targetPurId =
-            mode === 'merge' && existingPur
-              ? (queryOne<{ m: number }>(this.db, 'SELECT COALESCE(MAX(id), 0) AS m FROM purchases')?.m ?? 0) + 1
-              : pur.id;
-
-          execStmt(
-            this.db,
-            `INSERT INTO purchases
-             (id, store, date_iso, date_br, payment_name, payment_id, payment_icon, total, budget, list_name)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              targetPurId,
-              pur.store.trim(),
-              pur.dateISO,
-              pur.date || formatISOToBR(pur.dateISO),
-              pur.payment.trim(),
-              matchedPayment ? Number(matchedPayment.id) : null,
-              pur.paymentIcon,
-              pur.total,
-              normalizeBudget(pur.budget),
-              pur.listName?.trim() || null,
-            ]
-          );
-
-          for (const item of pur.items) {
-            execStmt(
-              this.db,
-              'INSERT INTO purchase_items (purchase_id, name, subtotal) VALUES (?, ?, ?)',
-              [targetPurId, item.name, item.subtotal]
-            );
-          }
-        }
-      }
-    });
-
+    restoreBackupIntoDb(this.db, payload, selected, mode);
     this.persist();
   }
 }

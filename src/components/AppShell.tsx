@@ -66,7 +66,7 @@ const THEME_OPTIONS: Array<{
 ];
 
 export const AppShell: React.FC<AppShellProps> = ({ children, showBottomNav = false }) => {
-  const { route, navigate, startNewList } = useApp();
+  const { route, navigate, startNewList, persistError, dismissPersistError } = useApp();
   const { themePreference, setThemePreference } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const desktopMenuRef = useRef<HTMLDivElement | null>(null);
@@ -266,6 +266,32 @@ export const AppShell: React.FC<AppShellProps> = ({ children, showBottomNav = fa
             </div>
           </div>
         </div>
+        {persistError && (
+          <div
+            role="alert"
+            className="mx-page-margin md:mx-6 mt-gutter-md rounded-xl bg-light-error-container text-light-on-error-container px-gutter-lg py-gutter-md flex items-start gap-gutter-sm border border-light-error/30"
+          >
+            <AppIcon name="warning" size={18} className="mt-0.5 shrink-0" />
+            <div className="min-w-0 flex-1 font-body text-label-md font-normal">
+              <p>{persistError}</p>
+              <button
+                type="button"
+                onClick={() => navigate('backup')}
+                className="mt-1 underline font-label text-label-md cursor-pointer"
+              >
+                Abrir Segurança para baixar backup
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-label="Fechar aviso de armazenamento"
+              onClick={dismissPersistError}
+              className="w-7 h-7 rounded-full hover:bg-light-on-error-container/10 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <AppIcon name="close" size={16} />
+            </button>
+          </div>
+        )}
         {children}
       </div>
 

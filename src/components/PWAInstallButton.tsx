@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AppIcon } from './AppIcon';
 import { AppLogo } from './AppLogo';
+import { ModalBase } from './ModalBase';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
 interface PWAInstallButtonProps {
@@ -73,19 +74,15 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
         </button>
       )}
 
-      {showGuide && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowGuide(false);
-          }}
-          className="fixed inset-0 z-50 bg-light-on-surface/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-4"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="install-guide-title"
-            className="w-full max-w-sm bg-light-surface-container-lowest rounded-2xl p-gutter-xl shadow-[0_12px_40px_rgba(27,28,26,0.2)] flex flex-col gap-gutter-lg"
-          >
+      <ModalBase
+        open={showGuide}
+        onClose={() => setShowGuide(false)}
+        variant="sheet"
+        zIndexClass="z-50"
+        backdropClassName="bg-light-on-surface/45 backdrop-blur-[2px] p-4"
+        ariaLabelledBy="install-guide-title"
+        panelClassName="w-full max-w-sm bg-light-surface-container-lowest rounded-2xl p-gutter-xl shadow-[0_12px_40px_rgba(27,28,26,0.2)] flex flex-col gap-gutter-lg"
+      >
             <div className="flex items-start justify-between gap-gutter-md">
               <div className="flex items-center gap-gutter-sm min-w-0">
                 <AppLogo size={40} />
@@ -175,9 +172,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'c
             >
               Entendi
             </button>
-          </div>
-        </div>
-      )}
+      </ModalBase>
     </>
   );
 };

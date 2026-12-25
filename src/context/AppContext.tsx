@@ -7,7 +7,10 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppIcon } from '../components/AppIcon';
+import {
+  DatabaseLoadingScreen,
+  DatabaseRecoveryScreen,
+} from '../components/DatabaseStatusScreens';
 import {
   DatabaseLoadError,
   FeiraFacilDB,
@@ -33,12 +36,12 @@ import type {
 } from '../types';
 import {
   deleteAutoBackupSnapshot,
-  formatSnapshotDateTime,
   getAutoBackupStorageKB,
   isAutoBackupEnabled as readAutoBackupEnabled,
   loadAutoBackupSnapshots,
   setAutoBackupEnabled as writeAutoBackupEnabled,
 } from '../utils/autoBackup';
+import { triggerSqliteDownload } from '../utils/download';
 
 interface AppDataState {
   lists: ShoppingList[];
@@ -62,9 +65,15 @@ const EMPTY_STATE: AppDataState = {
   storageKB: 0,
 };
 
+function scrollToTopInstant(): void {
+  window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+}
+
 interface AppContextValue {
   dbReady: boolean;
   dbError: string | null;
+  persistError: string | null;
+  dismissPersistError: () => void;
   route: ScreenRoute;
   navigate: (to: ScreenRoute) => void;
 
@@ -189,8 +198,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const dbRef = useRef<FeiraFacilDB | null>(null);
   const autoSaveTimerRef = useRef<number | null>(null);
   const bootedRef = useRef(false);
+
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
+  const [persistError, setPersistError] = useState<string | null>(null);
   const [dbLoadError, setDbLoadError] = useState<DatabaseLoadError | null>(null);
   const [confirmCleanReset, setConfirmCleanReset] = useState(false);
   const [recoveryBusy, setRecoveryBusy] = useState(false);
@@ -220,23 +231,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAutoBackupEnabledState(readAutoBackupEnabled(installed));
   }, []);
 
-  const scheduleAutoSnapshot = useCallback((db: FeiraFacilDB) => {
-    const installed = db.getDbMode() === 'installed';
-    if (!readAutoBackupEnabled(installed)) return;
-    if (autoSaveTimerRef.current !== null) {
-      window.clearTimeout(autoSaveTimerRef.current);
-    }
-    autoSaveTimerRef.current = window.setTimeout(() => {
-      autoSaveTimerRef.current = null;
-      if (dbRef.current !== db) return;
-      try {
-        db.captureSnapshot('auto');
-        refreshAutoBackups(installed);
-      } catch {
-        // Ignore auto-backup failure so normal usage is never interrupted
+  const scheduleAutoSnapshot = useCallback(
+    (db: FeiraFacilDB) => {
+      const installed = db.getDbMode() === 'installed';
+      if (!readAutoBackupEnabled(installed)) return;
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current);
       }
-    }, 1500);
-  }, [refreshAutoBackups]);
+      autoSaveTimerRef.current = window.setTimeout(() => {
+        autoSaveTimerRef.current = null;
+        if (dbRef.current !== db) return;
+        try {
+          db.captureSnapshot('auto');
+          refreshAutoBackups(installed);
+        } catch {
+          // Ignore auto-backup failure so normal usage is never interrupted
+        }
+      }, 1500);
+    },
+    [refreshAutoBackups]
+  );
 
   const syncFromDb = useCallback(
     (options?: { skipAutoSnapshot?: boolean }) => {
@@ -244,9 +258,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!db) return;
       const lists = db.getAllLists();
       const rawActive = db.getActiveListId();
-      const activeListId = lists.some((l) => l.id === rawActive)
-        ? rawActive
-        : lists[0]?.id ?? '';
+      const activeListId = lists.some((l) => l.id === rawActive) ? rawActive : lists[0]?.id ?? '';
       setState({
         lists,
         activeListId,
@@ -257,6 +269,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         purchases: db.getAllPurchases(),
         storageKB: db.getStorageStats().sizeKB,
       });
+      setPersistError(db.getPersistError());
       const installed = db.getDbMode() === 'installed';
       setIsInstalledMode(installed);
       if (bootedRef.current && !options?.skipAutoSnapshot) {
@@ -266,66 +279,60 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [scheduleAutoSnapshot]
   );
 
+  const dismissPersistError = useCallback(() => {
+    dbRef.current?.clearPersistError();
+    setPersistError(null);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
+    const activateInstance = (instance: FeiraFacilDB, resetNavigation = false) => {
+      if (cancelled) return;
+      dbRef.current = instance;
+      const installed = instance.getDbMode() === 'installed';
+      setIsInstalledMode(installed);
+      setDbLoadError(null);
+      setDbError(null);
+      if (resetNavigation) {
+        setEditingList(null);
+        setEditingProduct(null);
+        setEditingCategory(null);
+        setEditingUnit(null);
+        setEditingPayment(null);
+        setRoute('lists');
+      }
+      syncFromDb({ skipAutoSnapshot: true });
+      refreshAutoBackups(installed);
+      bootedRef.current = true;
+      setDbReady(true);
+    };
+
+    const handleLoadFailure = (err: unknown, fallbackInstalled?: boolean) => {
+      if (cancelled) return;
+      if (err instanceof DatabaseLoadError) {
+        setIsInstalledMode(err.isInstalled);
+        refreshAutoBackups(err.isInstalled);
+        setDbLoadError(err);
+        setDbError(err.message);
+      } else if (fallbackInstalled === undefined) {
+        setDbError(
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível inicializar a base de dados SQLite.'
+        );
+      }
+    };
+
     FeiraFacilDB.create()
-      .then((instance) => {
-        if (cancelled) return;
-        dbRef.current = instance;
-        const installed = instance.getDbMode() === 'installed';
-        setIsInstalledMode(installed);
-        setDbLoadError(null);
-        setDbError(null);
-        syncFromDb({ skipAutoSnapshot: true });
-        refreshAutoBackups(installed);
-        bootedRef.current = true;
-        setDbReady(true);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof DatabaseLoadError) {
-          setIsInstalledMode(err.isInstalled);
-          refreshAutoBackups(err.isInstalled);
-          setDbLoadError(err);
-          setDbError(err.message);
-        } else {
-          setDbError(
-            err instanceof Error
-              ? err.message
-              : 'Não foi possível inicializar a base de dados SQLite.'
-          );
-        }
-      });
+      .then((instance) => activateInstance(instance))
+      .catch((err) => handleLoadFailure(err));
 
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
     const handleDisplayModeChange = (e: MediaQueryListEvent) => {
       if (!e.matches) return;
       FeiraFacilDB.create({ isInstalled: true })
-        .then((installedInstance) => {
-          if (cancelled) return;
-          dbRef.current = installedInstance;
-          setIsInstalledMode(true);
-          setDbLoadError(null);
-          setDbError(null);
-          setEditingList(null);
-          setEditingProduct(null);
-          setEditingCategory(null);
-          setEditingUnit(null);
-          setEditingPayment(null);
-          setRoute('lists');
-          syncFromDb({ skipAutoSnapshot: true });
-          refreshAutoBackups(true);
-          bootedRef.current = true;
-          setDbReady(true);
-        })
-        .catch((err) => {
-          if (err instanceof DatabaseLoadError) {
-            setIsInstalledMode(true);
-            refreshAutoBackups(true);
-            setDbLoadError(err);
-            setDbError(err.message);
-          }
-        });
+        .then((installedInstance) => activateInstance(installedInstance, true))
+        .catch((err) => handleLoadFailure(err, true));
     };
     mediaQuery.addEventListener?.('change', handleDisplayModeChange);
 
@@ -338,277 +345,281 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [syncFromDb, refreshAutoBackups]);
 
-  const requireDb = (): FeiraFacilDB => {
+  const requireDb = useCallback((): FeiraFacilDB => {
     if (!dbRef.current) {
       throw new Error('Base de dados ainda não está pronta.');
     }
     return dbRef.current;
-  };
+  }, []);
 
-  const navigate = (to: ScreenRoute) => {
+  const navigate = useCallback((to: ScreenRoute) => {
     if (to !== 'new-list') setEditingList(null);
     if (to !== 'new-product') setEditingProduct(null);
     if (to !== 'new-category') setEditingCategory(null);
     if (to !== 'new-unit') setEditingUnit(null);
     if (to !== 'new-payment') setEditingPayment(null);
     setRoute(to);
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
+    scrollToTopInstant();
+  }, []);
 
-  const startNewList = () => {
+  const startNewList = useCallback(() => {
     setEditingList(null);
     setRoute('new-list');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const startEditList = (list: ShoppingList) => {
+    scrollToTopInstant();
+  }, []);
+  const startEditList = useCallback((list: ShoppingList) => {
     setEditingList(list);
     setRoute('new-list');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const startNewProduct = () => {
+    scrollToTopInstant();
+  }, []);
+  const startNewProduct = useCallback(() => {
     setEditingProduct(null);
     setRoute('new-product');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const startEditProduct = (product: Product) => {
+    scrollToTopInstant();
+  }, []);
+  const startEditProduct = useCallback((product: Product) => {
     setEditingProduct(product);
     setRoute('new-product');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const startNewCategory = () => {
+    scrollToTopInstant();
+  }, []);
+  const startNewCategory = useCallback(() => {
     setEditingCategory(null);
     setRoute('new-category');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const startEditCategory = (category: Category) => {
+    scrollToTopInstant();
+  }, []);
+  const startEditCategory = useCallback((category: Category) => {
     setEditingCategory(category);
     setRoute('new-category');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const startNewUnit = () => {
+    scrollToTopInstant();
+  }, []);
+  const startNewUnit = useCallback(() => {
     setEditingUnit(null);
     setRoute('new-unit');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const startEditUnit = (unit: UnitOfMeasure) => {
+    scrollToTopInstant();
+  }, []);
+  const startEditUnit = useCallback((unit: UnitOfMeasure) => {
     setEditingUnit(unit);
     setRoute('new-unit');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const startNewPayment = () => {
+    scrollToTopInstant();
+  }, []);
+  const startNewPayment = useCallback(() => {
     setEditingPayment(null);
     setRoute('new-payment');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
-
-  const startEditPayment = (payment: PaymentMethod) => {
+    scrollToTopInstant();
+  }, []);
+  const startEditPayment = useCallback((payment: PaymentMethod) => {
     setEditingPayment(payment);
     setRoute('new-payment');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
+    scrollToTopInstant();
+  }, []);
 
   const activeList = useMemo(
     () => state.lists.find((l) => l.id === state.activeListId) ?? state.lists[0],
     [state.lists, state.activeListId]
   );
 
-  const setActiveListId = (id: string) => {
+  // Domain actions wrapped with useCallback to avoid recreating references across renders
+  const setActiveListId = useCallback((id: string) => {
     requireDb().setActiveListId(id);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const createList = (
-    name: string,
-    store: string,
-    items: ShoppingListItem[],
-    budget?: number
-  ): string => {
-    const newId = requireDb().createList(name, store, items, budget);
-    syncFromDb();
-    return newId;
-  };
+  const createList = useCallback(
+    (name: string, store: string, items: ShoppingListItem[], budget?: number): string => {
+      const newId = requireDb().createList(name, store, items, budget);
+      syncFromDb();
+      return newId;
+    },
+    [requireDb, syncFromDb]
+  );
 
-  const updateList = (
-    listId: string,
-    name: string,
-    store: string,
-    items: ShoppingListItem[],
-    budget?: number
-  ) => {
-    requireDb().updateList(listId, name, store, items, budget);
-    syncFromDb();
-  };
+  const updateList = useCallback(
+    (listId: string, name: string, store: string, items: ShoppingListItem[], budget?: number) => {
+      requireDb().updateList(listId, name, store, items, budget);
+      syncFromDb();
+    },
+    [requireDb, syncFromDb]
+  );
 
-  const updateListMeta = (listId: string, name: string, store: string, budget?: number) => {
-    requireDb().updateListMeta(listId, name, store, budget);
-    syncFromDb();
-  };
+  const updateListMeta = useCallback(
+    (listId: string, name: string, store: string, budget?: number) => {
+      requireDb().updateListMeta(listId, name, store, budget);
+      syncFromDb();
+    },
+    [requireDb, syncFromDb]
+  );
 
-  const checkDeleteList = (listId: string): DeleteCheckResult => {
-    return requireDb().checkDeleteList(listId);
-  };
+  const checkDeleteList = useCallback(
+    (listId: string): DeleteCheckResult => requireDb().checkDeleteList(listId),
+    [requireDb]
+  );
 
-  const deleteList = (listId: string) => {
+  const deleteList = useCallback((listId: string) => {
     requireDb().deleteListCascade(listId);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const addProductToList = (listId: string, product: Product, qty = 1) => {
+  const addProductToList = useCallback((listId: string, product: Product, qty = 1) => {
     requireDb().addProductToList(listId, product, qty);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const removeItemFromList = (listId: string, itemId: number) => {
+  const removeItemFromList = useCallback((listId: string, itemId: number) => {
     requireDb().removeItemFromList(listId, itemId);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const updateListItemQty = (listId: string, itemId: number, qty: number) => {
+  const updateListItemQty = useCallback((listId: string, itemId: number, qty: number) => {
     requireDb().updateListItemQty(listId, itemId, qty);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const toggleListItemChecked = (listId: string, itemId: number) => {
+  const toggleListItemChecked = useCallback((listId: string, itemId: number) => {
     requireDb().toggleListItemChecked(listId, itemId);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const updateListItemEntry = (listId: string, itemId: number, qty: number, price: number) => {
-    requireDb().updateListItemEntry(listId, itemId, qty, price);
-    syncFromDb();
-  };
+  const updateListItemEntry = useCallback(
+    (listId: string, itemId: number, qty: number, price: number) => {
+      requireDb().updateListItemEntry(listId, itemId, qty, price);
+      syncFromDb();
+    },
+    [requireDb, syncFromDb]
+  );
 
-  const updateListStore = (listId: string, store: string) => {
+  const updateListStore = useCallback((listId: string, store: string) => {
     requireDb().updateListStore(listId, store);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const updateListBudget = (listId: string, budget?: number) => {
+  const updateListBudget = useCallback((listId: string, budget?: number) => {
     requireDb().updateListBudget(listId, budget);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const registerPurchase: AppContextValue['registerPurchase'] = (params) => {
+  const registerPurchase = useCallback<AppContextValue['registerPurchase']>((params) => {
     requireDb().registerPurchase(params);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const deletePurchase: AppContextValue['deletePurchase'] = (id) => {
+  const deletePurchase = useCallback<AppContextValue['deletePurchase']>((id) => {
     requireDb().deletePurchase(id);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const addProduct: AppContextValue['addProduct'] = (params) => {
+  const addProduct = useCallback<AppContextValue['addProduct']>((params) => {
     const created = requireDb().addProduct(params);
     syncFromDb();
     return created;
-  };
+  }, [requireDb, syncFromDb]);
 
-  const updateProduct: AppContextValue['updateProduct'] = (id, params) => {
+  const updateProduct = useCallback<AppContextValue['updateProduct']>((id, params) => {
     requireDb().updateProduct(id, params);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const checkDeleteProduct = (id: number): DeleteCheckResult => {
-    return requireDb().checkDeleteProduct(id);
-  };
+  const checkDeleteProduct = useCallback(
+    (id: number): DeleteCheckResult => requireDb().checkDeleteProduct(id),
+    [requireDb]
+  );
 
-  const deleteProduct = (id: number) => {
+  const deleteProduct = useCallback((id: number) => {
     requireDb().deleteProductWithCascade(id);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const addCategory: AppContextValue['addCategory'] = (params) => {
+  const addCategory = useCallback<AppContextValue['addCategory']>((params) => {
     requireDb().addCategory(params);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const updateCategory: AppContextValue['updateCategory'] = (id, params) => {
+  const updateCategory = useCallback<AppContextValue['updateCategory']>((id, params) => {
     requireDb().updateCategory(id, params);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const reorderCategories: AppContextValue['reorderCategories'] = (orderedIds) => {
+  const reorderCategories = useCallback<AppContextValue['reorderCategories']>((orderedIds) => {
     requireDb().reorderCategories(orderedIds);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const setCategoriesPresentation: AppContextValue['setCategoriesPresentation'] = (mode) => {
-    requireDb().setCategoriesPresentation(mode);
-    syncFromDb();
-  };
+  const setCategoriesPresentation = useCallback<AppContextValue['setCategoriesPresentation']>(
+    (mode) => {
+      requireDb().setCategoriesPresentation(mode);
+      syncFromDb();
+    },
+    [requireDb, syncFromDb]
+  );
 
-  const checkDeleteCategory = (id: number): DeleteCheckResult => {
-    return requireDb().checkDeleteCategory(id);
-  };
+  const checkDeleteCategory = useCallback(
+    (id: number): DeleteCheckResult => requireDb().checkDeleteCategory(id),
+    [requireDb]
+  );
 
-  const deleteCategory = (id: number, reassignTargetCategoryId?: number) => {
+  const deleteCategory = useCallback((id: number, reassignTargetCategoryId?: number) => {
     requireDb().reassignAndDeleteCategory(id, reassignTargetCategoryId);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const addUnit: AppContextValue['addUnit'] = (params) => {
+  const addUnit = useCallback<AppContextValue['addUnit']>((params) => {
     requireDb().addUnit(params);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const updateUnit: AppContextValue['updateUnit'] = (id, params) => {
+  const updateUnit = useCallback<AppContextValue['updateUnit']>((id, params) => {
     requireDb().updateUnit(id, params);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const checkDeleteUnit = (id: number): DeleteCheckResult => {
-    return requireDb().checkDeleteUnit(id);
-  };
+  const checkDeleteUnit = useCallback(
+    (id: number): DeleteCheckResult => requireDb().checkDeleteUnit(id),
+    [requireDb]
+  );
 
-  const deleteUnit = (id: number, reassignTargetUnitId?: number) => {
+  const deleteUnit = useCallback((id: number, reassignTargetUnitId?: number) => {
     requireDb().reassignAndDeleteUnit(id, reassignTargetUnitId);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const addPayment: AppContextValue['addPayment'] = (params) => {
+  const addPayment = useCallback<AppContextValue['addPayment']>((params) => {
     requireDb().addPayment(params);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const updatePayment: AppContextValue['updatePayment'] = (id, params) => {
+  const updatePayment = useCallback<AppContextValue['updatePayment']>((id, params) => {
     requireDb().updatePayment(id, params);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const checkDeletePayment = (id: number): DeleteCheckResult => {
-    return requireDb().checkDeletePayment(id);
-  };
+  const checkDeletePayment = useCallback(
+    (id: number): DeleteCheckResult => requireDb().checkDeletePayment(id),
+    [requireDb]
+  );
 
-  const deletePayment = (id: number) => {
+  const deletePayment = useCallback((id: number) => {
     requireDb().deletePayment(id);
     syncFromDb();
-  };
+  }, [requireDb, syncFromDb]);
 
-  const exportBackupJSON = (sections: BackupSectionKey[]): string => {
-    const payload = requireDb().buildBackupPayload(sections);
-    return JSON.stringify(payload, null, 2);
-  };
+  const exportBackupJSON = useCallback(
+    (sections: BackupSectionKey[]): string =>
+      JSON.stringify(requireDb().buildBackupPayload(sections), null, 2),
+    [requireDb]
+  );
 
-  const exportBackupSQLite = async (sections: BackupSectionKey[]): Promise<Uint8Array> => {
-    return requireDb().exportBackupSQLite(sections);
-  };
+  const exportBackupSQLite = useCallback(
+    async (sections: BackupSectionKey[]): Promise<Uint8Array> =>
+      requireDb().exportBackupSQLite(sections),
+    [requireDb]
+  );
 
-  const parseBackupFile = async (
-    file: File
-  ): Promise<{ format: 'json' | 'sqlite'; payload: BackupPayload }> => {
-    return requireDb().parseBackupFile(file);
-  };
+  const parseBackupFile = useCallback(
+    async (file: File): Promise<{ format: 'json' | 'sqlite'; payload: BackupPayload }> =>
+      requireDb().parseBackupFile(file),
+    [requireDb]
+  );
 
-  const toggleAutoBackup = (enabled: boolean) => {
+  const toggleAutoBackup = useCallback((enabled: boolean) => {
     const db = requireDb();
     const installed = db.getDbMode() === 'installed';
     writeAutoBackupEnabled(installed, enabled);
@@ -621,54 +632,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       refreshAutoBackups(installed);
     }
-  };
+  }, [requireDb, refreshAutoBackups]);
 
-  const createManualSnapshot = (): AutoBackupSnapshot | null => {
+  const createManualSnapshot = useCallback((): AutoBackupSnapshot | null => {
     const db = requireDb();
     const { saved } = db.captureSnapshot('manual');
     refreshAutoBackups(db.getDbMode() === 'installed');
     return saved;
-  };
+  }, [requireDb, refreshAutoBackups]);
 
-  const restoreFromSnapshot = (snapshot: AutoBackupSnapshot, mode: 'merge' | 'replace') => {
-    const db = requireDb();
-    db.restoreBackup(snapshot.payload, snapshot.payload.sections, mode);
-    syncFromDb({ skipAutoSnapshot: true });
-    refreshAutoBackups(db.getDbMode() === 'installed');
-  };
+  const restoreFromSnapshot = useCallback(
+    (snapshot: AutoBackupSnapshot, mode: 'merge' | 'replace') => {
+      const db = requireDb();
+      db.restoreBackup(snapshot.payload, snapshot.payload.sections, mode);
+      syncFromDb({ skipAutoSnapshot: true });
+      refreshAutoBackups(db.getDbMode() === 'installed');
+    },
+    [requireDb, syncFromDb, refreshAutoBackups]
+  );
 
-  const deleteAutoBackup = (id: string) => {
+  const deleteAutoBackup = useCallback((id: string) => {
     const db = requireDb();
     const installed = db.getDbMode() === 'installed';
     const next = deleteAutoBackupSnapshot(installed, id);
     setAutoBackups(next);
     setAutoBackupSizeKB(getAutoBackupStorageKB(installed));
-  };
+  }, [requireDb]);
 
-  const restoreBackup = (
-    payload: BackupPayload,
-    selectedSections: BackupSectionKey[],
-    mode: 'merge' | 'replace'
-  ) => {
-    const db = requireDb();
-    db.restoreBackup(payload, selectedSections, mode);
-    syncFromDb({ skipAutoSnapshot: true });
-    refreshAutoBackups(db.getDbMode() === 'installed');
-  };
+  const restoreBackup = useCallback(
+    (payload: BackupPayload, selectedSections: BackupSectionKey[], mode: 'merge' | 'replace') => {
+      const db = requireDb();
+      db.restoreBackup(payload, selectedSections, mode);
+      syncFromDb({ skipAutoSnapshot: true });
+      refreshAutoBackups(db.getDbMode() === 'installed');
+    },
+    [requireDb, syncFromDb, refreshAutoBackups]
+  );
 
   const handleDownloadRawEmergency = () => {
     if (!dbLoadError) return;
     const bytes = base64ToUint8(dbLoadError.rawBase64);
-    const copy = new Uint8Array(bytes);
-    const blob = new Blob([copy], { type: 'application/x-sqlite3' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `mercado-em-dia-recuperacao-${new Date().toISOString().slice(0, 10)}.sqlite`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
+    triggerSqliteDownload(
+      bytes,
+      `mercado-em-dia-recuperacao-${new Date().toISOString().slice(0, 10)}.sqlite`
+    );
   };
 
   const handleRecoverFromSnapshot = async (snapshot: AutoBackupSnapshot) => {
@@ -714,183 +721,182 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const contextValue = useMemo<AppContextValue>(
+    () => ({
+      dbReady,
+      dbError,
+      persistError,
+      dismissPersistError,
+      route,
+      navigate,
+      lists: state.lists,
+      activeListId: state.activeListId,
+      activeList,
+      setActiveListId,
+      products: state.products,
+      categories: state.categories,
+      units: state.units,
+      payments: state.payments,
+      purchases: state.purchases,
+      storageKB: state.storageKB,
+      editingList,
+      editingProduct,
+      editingCategory,
+      editingUnit,
+      editingPayment,
+      startNewList,
+      startEditList,
+      startNewProduct,
+      startEditProduct,
+      startNewCategory,
+      startEditCategory,
+      startNewUnit,
+      startEditUnit,
+      startNewPayment,
+      startEditPayment,
+      createList,
+      updateList,
+      updateListMeta,
+      checkDeleteList,
+      deleteList,
+      addProductToList,
+      removeItemFromList,
+      updateListItemQty,
+      toggleListItemChecked,
+      updateListItemEntry,
+      updateListStore,
+      updateListBudget,
+      registerPurchase,
+      deletePurchase,
+      addProduct,
+      updateProduct,
+      checkDeleteProduct,
+      deleteProduct,
+      addCategory,
+      updateCategory,
+      reorderCategories,
+      setCategoriesPresentation,
+      checkDeleteCategory,
+      deleteCategory,
+      addUnit,
+      updateUnit,
+      checkDeleteUnit,
+      deleteUnit,
+      addPayment,
+      updatePayment,
+      checkDeletePayment,
+      deletePayment,
+      isInstalledMode,
+      autoBackupEnabled,
+      autoBackups,
+      autoBackupSizeKB,
+      toggleAutoBackup,
+      createManualSnapshot,
+      restoreFromSnapshot,
+      deleteAutoBackup,
+      exportBackupJSON,
+      exportBackupSQLite,
+      parseBackupFile,
+      restoreBackup,
+    }),
+    [
+      dbReady,
+      dbError,
+      persistError,
+      dismissPersistError,
+      route,
+      navigate,
+      state,
+      activeList,
+      setActiveListId,
+      editingList,
+      editingProduct,
+      editingCategory,
+      editingUnit,
+      editingPayment,
+      startNewList,
+      startEditList,
+      startNewProduct,
+      startEditProduct,
+      startNewCategory,
+      startEditCategory,
+      startNewUnit,
+      startEditUnit,
+      startNewPayment,
+      startEditPayment,
+      createList,
+      updateList,
+      updateListMeta,
+      checkDeleteList,
+      deleteList,
+      addProductToList,
+      removeItemFromList,
+      updateListItemQty,
+      toggleListItemChecked,
+      updateListItemEntry,
+      updateListStore,
+      updateListBudget,
+      registerPurchase,
+      deletePurchase,
+      addProduct,
+      updateProduct,
+      checkDeleteProduct,
+      deleteProduct,
+      addCategory,
+      updateCategory,
+      reorderCategories,
+      setCategoriesPresentation,
+      checkDeleteCategory,
+      deleteCategory,
+      addUnit,
+      updateUnit,
+      checkDeleteUnit,
+      deleteUnit,
+      addPayment,
+      updatePayment,
+      checkDeletePayment,
+      deletePayment,
+      isInstalledMode,
+      autoBackupEnabled,
+      autoBackups,
+      autoBackupSizeKB,
+      toggleAutoBackup,
+      createManualSnapshot,
+      restoreFromSnapshot,
+      deleteAutoBackup,
+      exportBackupJSON,
+      exportBackupSQLite,
+      parseBackupFile,
+      restoreBackup,
+    ]
+  );
+
   if (dbError) {
-    const latestSnapshot = autoBackups[0];
     return (
-      <div className="min-h-screen bg-light-surface text-light-on-surface flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-light-surface-container-lowest rounded-xl p-6 shadow-sm border border-light-outline-variant/50 flex flex-col gap-4">
-          <div className="flex flex-col items-center gap-2 text-center">
-            <span className="w-12 h-12 rounded-full bg-light-error-container text-light-error flex items-center justify-center">
-              <AppIcon name="warning" size={26} />
-            </span>
-            <h1 className="font-headline text-headline-md">Erro ao abrir banco local</h1>
-            <p className="font-body text-body-md text-light-on-surface-variant">{dbError}</p>
-          </div>
-
-          {dbLoadError && (
-            <div className="flex flex-col gap-2.5 pt-2 border-t border-light-outline-variant/40">
-              <button
-                type="button"
-                onClick={handleDownloadRawEmergency}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container cursor-pointer"
-              >
-                <AppIcon name="download" size={18} />
-                <span>Baixar arquivo salvo (.sqlite)</span>
-              </button>
-
-              {latestSnapshot && (
-                <button
-                  type="button"
-                  disabled={recoveryBusy}
-                  onClick={() => handleRecoverFromSnapshot(latestSnapshot)}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full bg-light-primary text-light-on-primary font-label text-label-md hover:bg-light-primary-container disabled:opacity-50 cursor-pointer px-4"
-                >
-                  <AppIcon name="restore" size={18} />
-                  <span>
-                    Restaurar backup de {formatSnapshotDateTime(latestSnapshot.createdAt)}
-                  </span>
-                </button>
-              )}
-
-              {!confirmCleanReset ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmCleanReset(true)}
-                  className="w-full min-h-[40px] rounded-full text-light-error font-label text-label-md hover:bg-light-error-container/30 cursor-pointer"
-                >
-                  Iniciar com base limpa
-                </button>
-              ) : (
-                <div className="rounded-lg bg-light-error-container/40 p-3 flex flex-col gap-2 text-center">
-                  <p className="font-body text-label-md text-light-on-surface">
-                    Tem certeza? Baixe o arquivo salvo antes de substituir a base local.
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmCleanReset(false)}
-                      className="flex-1 min-h-[38px] rounded-full bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-md cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={recoveryBusy}
-                      onClick={handleResetCleanDatabase}
-                      className="flex-1 min-h-[38px] rounded-full bg-light-error text-light-on-error font-label text-label-md cursor-pointer"
-                    >
-                      Confirmar
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+      <DatabaseRecoveryScreen
+        errorMessage={dbError}
+        hasLoadError={Boolean(dbLoadError)}
+        latestSnapshot={autoBackups[0]}
+        recoveryBusy={recoveryBusy}
+        confirmCleanReset={confirmCleanReset}
+        onDownloadRaw={handleDownloadRawEmergency}
+        onRecoverFromSnapshot={handleRecoverFromSnapshot}
+        onRequestCleanReset={() => setConfirmCleanReset(true)}
+        onCancelCleanReset={() => setConfirmCleanReset(false)}
+        onConfirmCleanReset={handleResetCleanDatabase}
+      />
     );
   }
 
   if (!dbReady) {
-    return (
-      <div className="min-h-screen bg-light-surface text-light-on-surface flex items-center justify-center p-6">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <span className="w-12 h-12 rounded-full bg-light-surface-variant text-light-primary flex items-center justify-center animate-pulse">
-            <AppIcon name="shopping_basket" size={24} />
-          </span>
-          <p className="font-label text-label-lg text-light-on-surface-variant">
-            Carregando base SQLite...
-          </p>
-        </div>
-      </div>
-    );
+    return <DatabaseLoadingScreen />;
   }
 
-  return (
-    <AppContext.Provider
-      value={{
-        dbReady,
-        dbError,
-        route,
-        navigate,
-        lists: state.lists,
-        activeListId: state.activeListId,
-        activeList,
-        setActiveListId,
-        products: state.products,
-        categories: state.categories,
-        units: state.units,
-        payments: state.payments,
-        purchases: state.purchases,
-        storageKB: state.storageKB,
-        editingList,
-        editingProduct,
-        editingCategory,
-        editingUnit,
-        editingPayment,
-        startNewList,
-        startEditList,
-        startNewProduct,
-        startEditProduct,
-        startNewCategory,
-        startEditCategory,
-        startNewUnit,
-        startEditUnit,
-        startNewPayment,
-        startEditPayment,
-        createList,
-        updateList,
-        updateListMeta,
-        checkDeleteList,
-        deleteList,
-        addProductToList,
-        removeItemFromList,
-        updateListItemQty,
-        toggleListItemChecked,
-        updateListItemEntry,
-        updateListStore,
-        updateListBudget,
-        registerPurchase,
-        deletePurchase,
-        addProduct,
-        updateProduct,
-        checkDeleteProduct,
-        deleteProduct,
-        addCategory,
-        updateCategory,
-        reorderCategories,
-        setCategoriesPresentation,
-        checkDeleteCategory,
-        deleteCategory,
-        addUnit,
-        updateUnit,
-        checkDeleteUnit,
-        deleteUnit,
-        addPayment,
-        updatePayment,
-        checkDeletePayment,
-        deletePayment,
-        isInstalledMode,
-        autoBackupEnabled,
-        autoBackups,
-        autoBackupSizeKB,
-        toggleAutoBackup,
-        createManualSnapshot,
-        restoreFromSnapshot,
-        deleteAutoBackup,
-        exportBackupJSON,
-        exportBackupSQLite,
-        parseBackupFile,
-        restoreBackup,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
-  );
+  return <AppContext.Provider value={contextValue}>{children}</AppContext.Provider>;
 };
 
 export function useApp(): AppContextValue {
   const ctx = useContext(AppContext);
-  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  if (!ctx) throw new Error('useApp deve ser usado dentro de AppProvider.');
   return ctx;
 }
